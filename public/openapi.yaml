@@ -27,8 +27,8 @@ paths:
               required: [ company, username, password ]
               properties:
                 company: { type: string, enum: [ SIA-MINI-ERP ] }
-                username: { type: admin, format: username }
-                password: { type: admin, format: password }
+                username: { type: string, example: admin }
+                password: { type: string, format: password, example: admin }
       responses:
         "200":
           content:
@@ -54,9 +54,8 @@ paths:
       tags: [ Customers ]
       summary: Create a Customer
       operationId: createCustomer
-      description: Generate a numeric id for Customer URLs. Customer Code is unique within the signed-in company and
-        immutable. action_reference is optional; omit it for a normal request. Without a supplied reference,
-        repeated requests are processed independently.
+      description: Generate a numeric id for Customer URLs. Customer Code is unique within the signed-in company
+        and immutable.
       requestBody:
         required: true
         content:
@@ -101,8 +100,7 @@ paths:
       tags: [ Customers ]
       summary: Update or activate/deactivate a Customer using POST
       operationId: updateCustomer
-      description: Update supplied fields by numeric id using POST. action_reference is optional; when supplied,
-        the same reference and input can be retried. Omitted fields retain their saved values.
+      description: Update supplied fields by numeric id using POST. Omitted fields retain their saved values.
       requestBody:
         required: true
         content:
@@ -119,13 +117,29 @@ paths:
       summary: Create a Draft Quote
       operationId: createQuote
       description: |
-        Create a Draft using customer_code and whole-number quantity strings. action_reference is optional,
-        matching Customers. Draft saves validate local fields without calling Inventory; no stock check
-        or reservation. Active Product/Warehouse validation is deferred to Submit. Submit uses Inventory's
-        validator. If Inventory is unavailable, Submit returns INVENTORY_UNAVAILABLE (HTTP 503) and preserves the Draft.
+        Create a Draft using customer_code and whole-number quantity strings.
+        Draft saves validate local fields without calling Inventory; no stock check
+        or reservation. Active Item/Warehouse validation is deferred to Submit. Its adapter is not connected
+        yet, so Submit returns INVENTORY_UNAVAILABLE (HTTP 503) and preserves the Draft.
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/QuoteCreateRequest" } } }
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuoteCreateRequest" }
+            example:
+              customer_code: CUST-0023
+              warehouse_id: W01
+              quote_date: "2026-11-24"
+              valid_until: "2026-11-24"
+              requested_delivery_date: "2026-11-24"
+              shipping_address: 12 Market Road, Bengaluru, India
+              payment_terms: DUE_ON_RECEIPT
+              notes: Test quote
+              lines:
+                - product_id: "163"
+                  quantity: "10"
+                  unit_price: "9818.00"
+                  description: Test product
       responses: { "201": { $ref: "#/components/responses/Quote" }, default: { $ref: "#/components/responses/Error" } }
       x-implementation-status: implemented
     get:
@@ -162,11 +176,22 @@ paths:
       tags: [ Sales Quotes ]
       summary: Update a Draft Quote using POST
       operationId: updateQuote
-      description: Save the complete Draft lines and local header fields using Update permission. Inventory reference
-        validation is deferred to Submit. action_reference is optional for safe retries.
+      description: Save the complete Draft lines and local header fields using Update permission. Use the current
+        expected_version and saved line_id from GET Quote; the example values are illustrative. Inventory
+        reference validation is deferred to Submit.
       requestBody:
         required: true
-        content: { application/json: { schema: { $ref: "#/components/schemas/QuoteUpdateRequest" } } }
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/QuoteUpdateRequest" }
+            example:
+              expected_version: 1
+              lines:
+                - line_id: "121"
+                  product_id: "163"
+                  quantity: "85"
+                  unit_price: "574511253.54"
+                  description: Test product Sagar
       responses: { "200": { $ref: "#/components/responses/Quote" }, default: { $ref: "#/components/responses/Error" } }
       x-implementation-status: implemented
 
@@ -181,9 +206,9 @@ paths:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/QuoteActionRequest" } } }
       responses: { "200": { $ref: "#/components/responses/Quote" }, default: { $ref: "#/components/responses/Error" } }
-      description: Requires the sales.quotes:update permission. Validate the saved Draft header and all lines; no
+      description: Requires the sales.quotes:submit permission. Validate the saved Draft header and all lines; no
         Inventory availability or reservation check.
-      x-implementation-status: implemented
+      x-implementation-status: integration-pending
 
   /sales/quotes/{quote_number}/move-to-draft:
     parameters:
@@ -192,7 +217,7 @@ paths:
       tags: [ Sales Quotes ]
       summary: Return an eligible Submitted Quote to Draft
       operationId: moveQuoteToDraft
-      description: Requires sales.quotes:update and no downstream document link, including a Draft Order.
+      description: Requires sales.quotes:return_to_draft and no downstream document link, including a Draft Order.
       requestBody:
         required: true
         content: { application/json: { schema: { $ref: "#/components/schemas/QuoteActionRequest" } } }
@@ -612,6 +637,7 @@ components:
       name: quote_number
       in: path
       required: true
+      description: Quote DOCUMENT_NUMBER in ME_OE_DOCUMENTS, not the internal record ID.
       schema: { $ref: "#/components/schemas/SalesDocumentNumber" }
     OrderNumber:
       name: order_number
@@ -841,14 +867,6 @@ components:
         - { $ref: "#/components/schemas/CustomerDetails" }
         - type: object
           properties:
-            action_reference:
-              {
-                $ref: "#/components/schemas/ActionReference",
-                description: "Optional retry key. Omit for ordinary requests; the server generates an internal reference. For
-                  safe retries, the client generates a UUID once per new operation and reuses it only for the
-                  same input. Without a supplied key, requests execute independently and operation_id is
-                  null."
-              }
             customer_code: { $ref: "#/components/schemas/CustomerCode" }
             is_active: { $ref: "#/components/schemas/CustomerDetails/properties/is_active", default: "T" }
             payment_terms: { $ref: "#/components/schemas/CustomerDetails/properties/payment_terms", default: NET_30 }
@@ -858,16 +876,6 @@ components:
       type: object
       allOf:
         - { $ref: "#/components/schemas/CustomerDetails" }
-        - type: object
-          properties:
-            action_reference:
-              {
-                $ref: "#/components/schemas/ActionReference",
-                description: "Optional retry key. Omit for ordinary requests; the server generates an internal reference. For
-                  safe retries, the client generates a UUID once per new operation and reuses it only for the
-                  same input. Without a supplied key, requests execute independently and operation_id is
-                  null."
-              }
       minProperties: 1
       unevaluatedProperties: false
       description: Omitted fields retain values; empty string clears optional text. Supply at least one editable
@@ -1079,18 +1087,29 @@ components:
         shipping_address: { type: string, minLength: 1, maxLength: 500 }
         payment_terms: { $ref: "#/components/schemas/CustomerDetails/properties/payment_terms" }
         notes: { type: string, maxLength: 500 }
+    QuoteLineInput:
+      type: object
+      required: [ product_id, description, quantity, unit_price ]
+      properties:
+        line_id: { $ref: "#/components/schemas/SalesLineInput/properties/line_id" }
+        product_id:
+          type: string
+          minLength: 1
+          description: Existing Inventory product ID. Verify the sample ID against the connected Inventory data.
+        description: { $ref: "#/components/schemas/SalesLineInput/properties/description" }
+        quantity: { $ref: "#/components/schemas/SalesQuantity" }
+        unit_price: { $ref: "#/components/schemas/SalesUnitPrice" }
     QuoteCreateRequest:
       type: object
       allOf:
         - { $ref: "#/components/schemas/QuoteFields" }
         - type: object
           properties:
-            action_reference: { $ref: "#/components/schemas/ActionReference" }
             lines:
               type: array
               minItems: 1
               items:
-                $ref: "#/components/schemas/SalesLineInput"
+                $ref: "#/components/schemas/QuoteLineInput"
                 not: { required: [ line_id ] }
                 unevaluatedProperties: false
       required: [ customer_code, warehouse_id, lines ]
@@ -1101,26 +1120,23 @@ components:
         - { $ref: "#/components/schemas/QuoteFields" }
         - type: object
           properties:
-            action_reference: { $ref: "#/components/schemas/ActionReference" }
             expected_version: { type: integer, minimum: 1, maximum: 9999999999 }
             lines:
               type: array
               minItems: 1
-              items: { $ref: "#/components/schemas/SalesLineInput", unevaluatedProperties: false }
+              items: { $ref: "#/components/schemas/QuoteLineInput", unevaluatedProperties: false }
       required: [ expected_version, lines ]
       unevaluatedProperties: false
     QuoteActionRequest:
       type: object
       required: [ expected_version ]
       properties:
-        action_reference: { $ref: "#/components/schemas/ActionReference" }
         expected_version: { type: integer, minimum: 1, maximum: 9999999999 }
       additionalProperties: false
     SalesDocumentActionRequest:
       type: object
-      required: [ action_reference, expected_version ]
+      required: [ expected_version ]
       properties:
-        action_reference: { $ref: "#/components/schemas/ActionReference" }
         expected_version: { type: integer, minimum: 1, maximum: 9999999999 }
       additionalProperties: false
     QuoteSummary:
@@ -1257,7 +1273,7 @@ components:
       allOf:
         - { $ref: "#/components/schemas/OrderFields" }
         - { $ref: "#/components/schemas/CreateDocumentLines" }
-      required: [ action_reference, lines ]
+      required: [ lines ]
       if: { required: [ source_quote_number ], properties: { source_quote_number: { type: string } } }
       then: { properties: { lines: { items: { required: [ source_line_id ] } } } }
       else:
@@ -1271,7 +1287,7 @@ components:
         - { $ref: "#/components/schemas/UpdateDocumentLines" }
         - if: { required: [ source_quote_number ], properties: { source_quote_number: { type: "null" } } }
           then: { properties: { lines: { items: { not: { required: [ source_line_id ] } } } } }
-      required: [ action_reference, expected_version, lines ]
+      required: [ expected_version, lines ]
       if: { required: [ source_quote_number ], properties: { source_quote_number: { type: string } } }
       then: { properties: { lines: { items: { required: [ source_line_id ] } } } }
       unevaluatedProperties: false
@@ -1467,7 +1483,7 @@ components:
       allOf:
         - { $ref: "#/components/schemas/InvoiceFields" }
         - { $ref: "#/components/schemas/CreateDocumentLines" }
-      required: [ action_reference, lines ]
+      required: [ lines ]
       if: { required: [ source_order_number ], properties: { source_order_number: { type: string } } }
       then: { properties: { lines: { items: { required: [ source_line_id ] } } } }
       else:
@@ -1481,7 +1497,7 @@ components:
         - { $ref: "#/components/schemas/UpdateDocumentLines" }
         - if: { required: [ source_order_number ], properties: { source_order_number: { type: "null" } } }
           then: { properties: { lines: { items: { not: { required: [ source_line_id ] } } } } }
-      required: [ action_reference, expected_version, lines ]
+      required: [ expected_version, lines ]
       if: { required: [ source_order_number ], properties: { source_order_number: { type: string } } }
       then: { properties: { lines: { items: { required: [ source_line_id ] } } } }
       unevaluatedProperties: false
@@ -1770,7 +1786,6 @@ components:
     CreateDocumentLines:
       type: object
       properties:
-        action_reference: { $ref: "#/components/schemas/ActionReference" }
         lines:
           type: array
           minItems: 1
@@ -1781,7 +1796,6 @@ components:
     UpdateDocumentLines:
       type: object
       properties:
-        action_reference: { $ref: "#/components/schemas/ActionReference" }
         expected_version: { type: integer, minimum: 1, maximum: 9999999999 }
         lines:
           type: array
