@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 use MiniErp\sales\customers\CustomerService;
+use MiniErp\sales\invoices\InvoiceService;
+use MiniErp\sales\payments\PaymentService;
 use MiniErp\inventory\QuoteInventoryValidator;
 use MiniErp\inventory\ReservationService;
 use MiniErp\sales\quotes\QuoteService;
@@ -12,11 +14,11 @@ use MiniErp\sales\SalesPermissions;
 use MiniErp\shared\Api;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\security\Actor;
-use MiniErp\sales\InvoiceService;
-use MiniErp\sales\PaymentService;
 
 return static function (Api $api, Connection $connection): void {
     $customers = new CustomerService($connection);
+    $invoices = new InvoiceService($connection);
+    $payments = new PaymentService($connection);
     $quotes = new QuoteService($connection, new QuoteInventoryValidator());
     // Logistics must mirror current assignments through Sales' callbacks atomically. Return/release use
     // the same saved Sales Trip fields under parent/line locks; no external Logistics lookup is required.
@@ -51,8 +53,6 @@ return static function (Api $api, Connection $connection): void {
         $api->register('POST', '/sales/quotes/{quote_number}/' . $path, SalesPermissions::DOCUMENTS['quote'], $action === 'delete' ? 'delete' : 'update',
             static fn (Actor $actor, array $input, array $params): array => $quotes->action($actor, $params['quote_number'], $action, $input));
     }
-    $invoices = new InvoiceService($connection);
-    $payments = new PaymentService($connection);
     $api->register('POST', '/sales/customers', SalesPermissions::CUSTOMERS, 'create',
         static fn (Actor $actor, array $input): array => $customers->create($actor, $input), 201);
     $api->register('GET', '/sales/customers', SalesPermissions::CUSTOMERS, 'read',
@@ -66,6 +66,9 @@ return static function (Api $api, Connection $connection): void {
         static fn (Actor $actor, array $input, array $params, array $query): array => $invoices->list($actor, $query));
     $api->register('POST', '/sales/invoices', SalesPermissions::DOCUMENTS['invoice'], 'create',
         static fn (Actor $actor, array $input): array => $invoices->create($actor, $input), 201);
+    // Register the literal source lookup before the invoice-number route.
+    $api->register('GET', '/sales/invoices/eligible-orders', SalesPermissions::DOCUMENTS['invoice'], 'create',
+        static fn (Actor $actor, array $input, array $params, array $query): array => $invoices->eligibleOrders($actor, $query));
     $api->register('GET', '/sales/invoices/{invoice_number}', SalesPermissions::DOCUMENTS['invoice'], 'read',
         static fn (Actor $actor, array $input, array $params): array => $invoices->get($actor, $params['invoice_number']));
     $api->register('POST', '/sales/invoices/{invoice_number}/update', SalesPermissions::DOCUMENTS['invoice'], 'update',

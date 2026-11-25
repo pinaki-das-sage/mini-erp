@@ -16,8 +16,13 @@ Invoice Date uses Order Date; Due Date follows payment terms. The Submit result 
 Any failure rolls back stock, Invoice, Order status/version, audit and replay records. Exact retries
 return the original result. Draft creation has no Customer debt effect and does not deduct stock.
 
-Logistics assignment makes the Order In Progress. Dispatch consumes reservations. Whole-Order delivery
-makes it Closed; delivery does not create or modify the Invoice. Logistics does not wait for Invoice submission.
+One whole Sales Order belongs to one current Trip, including every line and full quantity. Draft
+Trip assignment leaves the Order Submitted. Successful dispatch consumes all reservations and makes
+the Order In Progress. Full delivery makes it Closed. Whole Draft assignment cancellation clears every
+Trip reference and leaves stock reserved. Partial line selections and mixed Trip IDs/statuses are rejected. Delivery
+does not create or modify the Invoice. Logistics does not wait for Invoice submission.
+Logistics selects whole Submitted Orders whose lines are all unassigned; Submitted status alone does
+not mean no Trip exists. The full detail API exposes each line's Trip state.
 
 An unassigned Submitted Order can return to Draft when its linked Invoice is Draft without payments
 or downstream references. Delete that Invoice/link, release reservations and return the Order atomically.
@@ -158,8 +163,9 @@ php bin/lint.php
 node --test tests/unit/sales/sales-openapi.test.cjs
 ```
 
-Local verification for this increment: 294 focused PHPUnit tests passed (OrderService, QuoteService,
-CustomerService, SalesRules, InventoryQuoteValidator, InventoryOrderAdapter, SalesFulfillment and SalesTripAssignmentGuard), with 1,469 assertions
+Local verification for this increment: 311 focused PHPUnit tests passed (OrderService, QuoteService,
+CustomerService, SalesRules, InventoryQuoteValidator, InventoryOrderAdapter, OrderInvoiceService, LogisticsOrderAdapter,
+SalesFulfillment and SalesTripAssignmentGuard), with 1,701 assertions
 on PHP 8.4.27 WebAssembly. This includes the supplied ReservationService executing against a transactional
 database double for exact stock, cumulative shortages, permission checks, audit rollback and release/resubmit cycles.
 PHP parser checks passed for 85 application/test/migration PHP files. Native PHP execution is blocked on
@@ -197,7 +203,7 @@ Quote routes under `/api/v1/sales/quotes` support create/list/get, POST `/{quote
 }
 ```
 
-Shipping Address and Payment Terms default from the active Customer and remain saved snapshots. Customer Code and Name in responses come from the current Customer master. Quantities are positive whole-number strings with up to 9 digits. Prices allow 10 whole digits and 2 decimals; amounts and totals allow 16 whole digits and 2 decimals. Every edit supplies all intended lines, retaining saved `line_id` values for edits. Array order controls line display positions. Line validation errors identify the affected line.
+Shipping Address and Payment Terms default from the active Customer and remain saved snapshots. Customer Code and Name in responses come from the current Customer master. Quantities are positive whole-number strings with up to 9 digits. Prices allow 10 whole digits and 2 decimals; amounts and totals allow 16 whole digits and 2 decimals. Draft Quote updates require the latest `expected_version`. Omit `lines` for date/notes/header-only edits: saved lines are revalidated and preserved without line writes. If supplied, `lines` is the complete intended collection, retaining saved `line_id` values for edits; `null` and an empty array are rejected. Array order controls line display positions. Line validation errors identify the affected line. Dates are checked against the resulting saved header, including any omitted date fields retained from the Quote.
 
 Sales migrations 005/006 install headers/lines. `007_oe_source_links.php` and `008_oe_payments.php` restore the supplied table migrations, already applied on the target database. `009_oe_document_numbering.php` creates separate Quote, Order, Invoice and Payment sequences together. The separate Quote numbering migration was consolidated into 009 at the requester's direction. If an earlier version of 009 or either former Quote numbering filename is already recorded as applied, reconcile migration history against existing sequences before the next run; do not recreate or reset sequences. The runner uses complete filenames and checksums as migration identities.
 
