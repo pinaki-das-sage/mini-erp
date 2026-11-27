@@ -10,6 +10,17 @@ const spec = yaml.parse(raw, { uniqueKeys: true });
 const schemas = spec.components.schemas;
 const operation = (route, method = 'post') => spec.paths[route][method];
 
+test('document number filters are documented as optional query parameters', () => {
+  for (const kind of ['quote', 'order', 'invoice']) {
+    const parameters = operation(`/sales/${kind}s`, 'get').parameters.map(parameter =>
+      parameter.$ref ? spec.components.parameters[parameter.$ref.split('/').at(-1)] : parameter);
+    const number = parameters.find(parameter => parameter.name === `${kind}_number`);
+    assert.equal(number?.in, 'query');
+    assert.notEqual(number.required, true);
+    assert.equal(number.schema.maxLength, 20);
+  }
+});
+
 test('all local references resolve and operation IDs remain unique', () => {
   function visit(node) {
     if (!node || typeof node !== 'object') return;
@@ -43,11 +54,20 @@ test('Customer contract matches the updated backend without changing login compa
   assert(!schemas.CustomerCreateRequest.required.includes('action_reference'));
   assert(!schemas.CustomerCreateRequest.required.includes('customer_code'));
   assert.equal(schemas.CustomerCreateRequest.allOf[1].properties.customer_code, undefined);
+  assert.equal(schemas.CustomerCreateRequest.allOf[1].properties.action_reference.$ref, '#/components/schemas/ActionReference');
+  assert.equal(schemas.CustomerUpdateRequest.allOf[1].properties.action_reference.$ref, '#/components/schemas/ActionReference');
+  assert.deepEqual(
+    schemas.CustomerUpdateRequest.anyOf.map(branch => branch.required[0]).sort(),
+    Object.keys(schemas.CustomerDetails.properties).sort(),
+  );
   assert.equal(schemas.Customer.allOf[1].properties.customer_code.readOnly, true);
   assert.equal(operation('/sales/customers').requestBody.content['application/json'].example.customer_code, undefined);
   assert(!(schemas.CustomerUpdateRequest.required || []).includes('action_reference'));
   assert.match(schemas.Customer.allOf[1].properties.amount_customer_owes_us.description, /stored/);
-  assert.equal(operation('/auth/login').requestBody.content['application/json'].schema.properties.company.enum, undefined);
+  assert.deepEqual(operation('/auth/login').requestBody.content['application/json'].schema.properties.company.enum, ['SIA-MINI-ERP']);
+  for (const route of ['/sales/customers', '/sales/customers/{id}/update']) {
+    assert.equal(operation(route).requestBody.content['application/json'].example.action_reference, undefined);
+  }
   assert(spec.paths['/sales/customers/{id}/update']);
 });
 
@@ -148,7 +168,7 @@ test('Invoice lifecycle examples require only the current version without changi
 
 test('Payment examples omit optional retry references and responses allow a null operation ID', () => {
   assert.deepEqual(schemas.PaymentCreateRequest.required,
-    ['expected_version', 'payment_amount', 'payment_date', 'payment_reference']);
+    ['expected_version', 'payment_amount', 'payment_date']);
   const content = operation('/sales/invoices/{invoice_number}/payments').requestBody.content['application/json'];
   for (const example of Object.values(content.examples)) assert.equal(example.value.action_reference, undefined);
   assert.deepEqual(schemas.PaymentCreateResponse.allOf[1].properties.operation_id.type, ['string', 'null']);
@@ -170,7 +190,7 @@ test('Sales product references use numeric Inventory IDs with the product_id fie
   assert(schemas.SalesLineInput.required.includes('product_id'));
   assert.equal(schemas.SalesLineInput.properties.item_code, undefined);
   assert.deepEqual(schemas.QuoteFields.properties.warehouse_id.enum, ['W01']);
-  assert.equal(schemas.QuoteCreateRequest.example.lines[0].product_id, '163');
+  assert.equal(operation('/sales/quotes').requestBody.content['application/json'].example.lines[0].product_id, '163');
 });
 
 test('money, phone and payment reference patterns accept actual API values', () => {
@@ -186,9 +206,11 @@ test('money, phone and payment reference patterns accept actual API values', () 
   const payment = new RegExp(schemas.PaymentAmount.pattern);
   assert(payment.test('300.00'));
   assert(!payment.test('0.00'));
-  const reference = new RegExp(schemas.PaymentCreateRequest.properties.payment_reference.pattern);
-  assert(reference.test('BANK-123'));
-  assert(!reference.test('   '));
+  assert(!schemas.PaymentCreateRequest.required.includes('payment_reference'));
+  assert.equal(schemas.PaymentCreateRequest.properties.payment_reference.maxLength, 50);
+  assert.equal(schemas.PaymentCreateRequest.properties.payment_reference.minLength, undefined);
+  assert(schemas.PaymentRecord.properties.amount_due);
+  assert.deepEqual(schemas.PaymentRecord.properties.payment_status.enum, ['Partially Paid', 'Paid']);
   const phone = new RegExp(schemas.CustomerDetails.properties.phone_number.pattern);
   assert(phone.test('+91 (80) 1234-5678'));
   assert(!phone.test('123abc'));
@@ -208,11 +230,12 @@ test('Order progress and Trip responses match the three-document model', () => {
   assert.equal(orderRules[4].if.properties.status.const, 'Submitted');
   assert.deepEqual(orderRules[4].then.properties.lines.items.properties.trip_status.enum, ['Draft', 'Cancelled', null]);
   assert.deepEqual(orderRules[5].then.properties.lines.contains.properties.trip_status.enum, ['Dispatched', 'Delivered']);
-  assert.deepEqual(orderRules[4].then.properties.lines.anyOf[0].items.properties.trip_assigned, { const: false });
-  assert.equal(orderRules[5].then.properties.lines.items.properties.trip_status.const, 'Dispatched');
+  assert.equal(orderRules[4].then.properties.lines.anyOf, undefined);
+  assert.deepEqual(orderRules[5].then.properties.lines.items.properties.trip_status.enum, ['Draft', 'Dispatched', 'Delivered', 'Cancelled', null]);
 });
 
-test('Order flow requires a Quote and creates its Draft Invoice with reservations on Submit', () => {
+test('Order flow requires a Quote and Invoice creation is separate from Order Submit', () => {
+  assert.equal(schemas.OrderSummary.allOf[1].properties.invoice_number, undefined);
   assert(schemas.OrderCreateRequest.required.includes('source_quote_number'));
   assert.equal(schemas.OrderFields.properties.source_quote_number.$ref, '#/components/schemas/SalesDocumentNumber');
   assert.equal(schemas.InvoiceFields.properties.source_order_number.$ref, '#/components/schemas/SalesDocumentNumber');

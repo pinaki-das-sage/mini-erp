@@ -65,7 +65,7 @@ final class LogisticsOrderAdapterTest extends TestCase
         $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
     }
 
-    public function testProviderRejectsMultipleTripsOrMixedProgressForOneOrder(): void
+    public function testProviderRejectsMultipleTripsAndMixedProgressButAcceptsAllLinesOnOneTrip(): void
     {
         [$db, $service, $tx, $actor] = $this->setupProvider();
         $db->assignmentRows = [
@@ -75,6 +75,11 @@ final class LogisticsOrderAdapterTest extends TestCase
         ];
         $this->reject(fn () => $service->getAssignments($tx, $actor, '11'), 'INVALID_STATE');
         $this->reject(fn () => $service->getPlannedQuantity($actor, $tx, 11, 123), 'INVALID_STATE');
+        // Same statuses still cannot permit multiple Trip IDs.
+        foreach ($db->assignmentRows as &$row) { $row['STATUS'] = 'D'; }
+        unset($row);
+        $this->reject(fn () => $service->getAssignments($tx, $actor, '11'), 'INVALID_STATE');
+        $db->assignmentRows[1]['STATUS'] = 'S';
         foreach ($db->assignmentRows as &$row) { $row['TRIP_ID'] = 7; }
         unset($row);
         $this->reject(fn () => $service->getAssignments($tx, $actor, '11'), 'INVALID_STATE');

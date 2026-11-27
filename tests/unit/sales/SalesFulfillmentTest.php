@@ -9,6 +9,7 @@ use MiniErp\sales\orders\InventoryOrderAdapter;
 use MiniErp\sales\orders\LogisticsOrderProvider;
 use MiniErp\sales\orders\OrderService;
 use MiniErp\sales\orders\SalesFulfillment;
+use MiniErp\sales\invoices\OrderInvoiceService;
 use MiniErp\shared\AppError;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\database\TransactionContext;
@@ -21,14 +22,24 @@ require_once __DIR__ . '/InventoryOrderAdapterTest.php';
 final class SalesFulfillmentTest extends TestCase
 {
     private function actor(): Actor { return new Actor('admin', 'admin', [], 7, true); }
-    private function setupOrder(): array
+    private function setupOrder(bool $withInvoice = true, int $lineCount = 2): array
     {
         $db = new FulfillmentMemoryConnection(); $provider = $db->logistics;
         $reservations = new ReservationService($db, $provider->getPlannedQuantity(...));
         $orders = new OrderService($db, new InventoryOrderAdapter($reservations, new QuoteInventoryValidator()), $provider,
             static fn (): string => '2026-11-25');
         $order = $orders->create($this->actor(), ['source_quote_number' => 'SQ-000000000000010']);
-        $order = $orders->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => 1]);
+        if ($lineCount === 3) {
+            $lines = array_map(static fn (array $line): array => array_intersect_key($line,
+                array_flip(['line_id', 'product_id', 'description', 'quantity', 'unit_price'])), $order['lines']);
+            $lines[] = ['product_id' => '163', 'description' => 'Third line', 'quantity' => '2', 'unit_price' => '4.50'];
+            $order = $orders->update($this->actor(), $order['order_number'], ['expected_version' => 1, 'lines' => $lines]);
+        }
+        $order = $orders->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => $order['current_version']]);
+        if ($withInvoice) {
+            (new TransactionManager($db))->run(fn (TransactionContext $tx): string =>
+                (new OrderInvoiceService($db))->createDraftFromSubmittedOrder($tx, $this->actor(), '11'));
+        }
         return [$db, $provider, $reservations, $orders, new SalesFulfillment($db, $provider, $reservations), $order];
     }
     private function input(array $order, int $version, string $reference): array
@@ -122,7 +133,20 @@ final class SalesFulfillmentTest extends TestCase
         self::assertCount(3, $db->inventory->sales->documents);
     }
 
-    public function testDeliveryPreservesTheInvoiceCreatedAtOrderSubmission(): void
+    public function testDeliveryWithoutAnInvoiceDoesNotCreateOne(): void
+    {
+        $setup = $this->setupOrder(false); [$db, $provider, , , $service, $order] = $setup;
+        $this->assign($setup); $this->dispatch($setup);
+        $closed = (new TransactionManager($db))->run(function (TransactionContext $tx) use ($provider, $service, $order): array {
+            $service->lockOrderForEvent($tx, $this->actor(), $order['order_number'], 'delivery');
+            $provider->assignments = $this->facts($order, 'Delivered');
+            return $service->recordDelivery($tx, $this->actor(), $order['order_number'], $this->input($order, 4, 'delivery-no-invoice'));
+        });
+        self::assertSame('Closed', $closed['status']);
+        self::assertCount(2, $db->inventory->sales->documents);
+    }
+
+    public function testDeliveryPreservesTheManuallyCreatedInvoice(): void
     {
         $setup = $this->setupOrder(); [$db, $provider, , , $service, $order] = $setup;
         self::assertSame('DRAFT', $db->inventory->sales->documents[12]['STATUS']);
@@ -247,11 +271,11 @@ final class SalesFulfillmentTest extends TestCase
         });
     }
 
-    public function testEveryEventRequiresAllOrderLinesAndRollsBackPartialRequests(): void
+    public function testEventsCannotOmitOtherLinesOnTheAffectedTrip(): void
     {
         foreach (['Draft', 'Dispatched', 'Cancelled', 'Delivered'] as $status) {
             $setup = $this->setupOrder(); [$db, $provider, , $orders, , $order] = $setup;
-            if ($status !== 'Draft') { $this->assign($setup); }
+            $this->assign($setup);
             if ($status === 'Delivered') { $this->dispatch($setup); }
             $before = $orders->get($this->actor(), $order['order_number']);
             $balances = $db->inventory->balances; $assignments = $provider->assignments; $movements = $db->movements;
@@ -262,7 +286,7 @@ final class SalesFulfillmentTest extends TestCase
         }
     }
 
-    public function testWholeOrderRejectsMixedTripIdsAndMixedProgress(): void
+    public function testSingleTripEventRejectsMappingsFromOtherTripsAndMixedTripProgress(): void
     {
         foreach (['trip_id', 'trip_status'] as $field) {
             $setup = $this->setupOrder(); [$db, $provider, , $orders, $service, $order] = $setup;
@@ -355,6 +379,25 @@ final class SalesFulfillmentTest extends TestCase
             $service->recordTripCancellation($tx, $this->actor(), $order['order_number'], $this->input($order, 3, 'claims-still-present'))), 'INVALID_STATE');
         self::assertSame(['7', '7'], array_column($orders->get($this->actor(), $order['order_number'])['lines'], 'trip_reference'));
         self::assertSame(4, $db->inventory->balances[163]['RESERVED']);
+    }
+
+    public function testThreeLinesMustTravelTogetherAndCloseInOneTrip(): void
+    {
+        $setup = $this->setupOrder(true, 3); [$db, , , $orders, , $order] = $setup;
+        $invoice = $db->inventory->sales->documents[12];
+        $before = $orders->get($this->actor(), $order['order_number']);
+        foreach ([[0], [1, 2]] as $indexes) {
+            $this->reject(fn () => $this->selectedEvent($setup, $indexes, 7, 'Draft', 'reject-split-' . count($indexes)), 'VALIDATION_ERROR');
+            self::assertSame($before, $orders->get($this->actor(), $order['order_number']));
+        }
+        self::assertSame(6, $db->inventory->balances[163]['RESERVED']);
+        self::assertSame('Submitted', $this->selectedEvent($setup, [0, 1, 2], 7, 'Draft', 'three-plan')['status']);
+        self::assertSame('In Progress', $this->selectedEvent($setup, [0, 1, 2], 7, 'Dispatched', 'three-dispatch')['status']);
+        self::assertSame(['ON_HAND' => 14, 'RESERVED' => 0], $db->inventory->balances[163]);
+        self::assertSame('Closed', $this->selectedEvent($setup, [0, 1, 2], 7, 'Delivered', 'three-delivery')['status']);
+        self::assertSame(['7', '7', '7'], array_column($orders->get($this->actor(), $order['order_number'])['lines'], 'trip_reference'));
+        self::assertCount(3, $db->movements);
+        self::assertSame($invoice, $db->inventory->sales->documents[12]);
     }
 
 }
