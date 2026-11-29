@@ -5,6 +5,7 @@ namespace MiniErp\purchasing\Controller;
 
 use MiniErp\purchasing\Model\PurchasingDocumentModel;
 use MiniErp\shared\AppError;
+use MiniErp\purchasing\Id;
 use MiniErp\purchasing\Quantity;
 use MiniErp\shared\security\Actor;
 use DateTimeImmutable;
@@ -25,8 +26,9 @@ final readonly class PurchasingDocumentController
     /** @return array<string, mixed> */
     public function get(Actor $actor, array $input, array $params, array $query): array
     {
-        if ($params['id'] === '' || strlen($params['id']) > 40 || $query !== []) {
-            throw new AppError('VALIDATION_ERROR', 'id must be at most 40 characters and no query parameters are supported.');
+        $params['id'] = Id::fromRoute($params['id']);
+        if ($query !== []) {
+            throw new AppError('VALIDATION_ERROR', 'No query parameters are supported.');
         }
         $document = $this->documents->find($actor, $params['id']);
         if ($document === null) {
@@ -35,7 +37,7 @@ final readonly class PurchasingDocumentController
         return $document;
     }
 
-    /** @return array{id: string, cnyid: int, name: string, message: string} */
+    /** @return array{id: int, cnyid: int, name: string, message: string} */
     public function create(Actor $actor, array $input, array $params, array $query): array
     {
         if ($query !== []) {
@@ -56,7 +58,7 @@ final readonly class PurchasingDocumentController
             self::allowFields($input, ['recordtype', 'source_document_id', 'doc_date', 'notes', 'status']);
             $document = [
                 'recordtype' => $type, 'status' => 'draft',
-                'source_document_id' => self::requiredString($input, 'source_document_id', 40),
+                'source_document_id' => Id::fromInput($input['source_document_id'] ?? null, 'source_document_id'),
                 'doc_date' => self::date(self::requiredString($input, 'doc_date', 10), 'doc_date'),
                 'notes' => self::optionalString($input, 'notes', 500),
             ];
@@ -67,7 +69,7 @@ final readonly class PurchasingDocumentController
         }
         $document = [
             'notes' => self::optionalString($input, 'notes', 500),
-            'vendor_id' => self::requiredString($input, 'vendor_id', 40),
+            'vendor_id' => Id::fromInput($input['vendor_id'] ?? null, 'vendor_id'),
             'recordtype' => $type,
             'doc_date' => self::date(self::requiredString($input, 'doc_date', 10), 'doc_date'),
             'vendor_ref' => self::optionalString($input, 'vendor_ref', 40),
@@ -102,16 +104,14 @@ final readonly class PurchasingDocumentController
         if ($query !== []) {
             throw new AppError('VALIDATION_ERROR', 'Document update does not accept query parameters.');
         }
-        if ($params['id'] === '' || strlen($params['id']) > 40) {
-            throw new AppError('VALIDATION_ERROR', 'id must be a non-empty string of at most 40 characters.');
-        }
+        $params['id'] = Id::fromRoute($params['id']);
         self::allowFields($input, ['vendor_id', 'doc_date', 'vendor_ref', 'delivery_addr', 'notes', 'payment_terms', 'status', 'entries', 'remove_entry_ids']);
         if ($input === []) {
             throw new AppError('VALIDATION_ERROR', 'Provide Draft fields, entries or a workflow action to update.');
         }
         $changes = [];
         if (array_key_exists('vendor_id', $input)) {
-            $changes['vendor_id'] = self::requiredString($input, 'vendor_id', 40);
+            $changes['vendor_id'] = Id::fromInput($input['vendor_id'] ?? null, 'vendor_id');
         }
         if (array_key_exists('doc_date', $input)) {
             $changes['doc_date'] = self::date(self::requiredString($input, 'doc_date', 10), 'doc_date');
@@ -128,7 +128,7 @@ final readonly class PurchasingDocumentController
             }
             $changes['remove_entry_ids'] = [];
             foreach ($ids as $id) {
-                $changes['remove_entry_ids'][] = self::requiredString(['id' => $id], 'id', 40);
+                $changes['remove_entry_ids'][] = Id::fromInput($id, 'remove_entry_ids');
             }
             if (count(array_unique($changes['remove_entry_ids'])) !== count($changes['remove_entry_ids'])) {
                 throw new AppError('VALIDATION_ERROR', 'remove_entry_ids must not contain duplicates.');
@@ -255,7 +255,7 @@ final readonly class PurchasingDocumentController
             'notes' => self::optionalString($entry, 'notes', 500),
         ];
         if (array_key_exists('doc_id', $entry)) {
-            $result['doc_id'] = self::requiredString($entry, 'doc_id', 40);
+            $result['doc_id'] = Id::fromInput($entry['doc_id'] ?? null, 'doc_id');
         }
         return $result;
     }
@@ -267,7 +267,7 @@ final readonly class PurchasingDocumentController
     {
         if (array_key_exists('id', $entry)) {
             self::allowFields($entry, ['id', 'lineno', 'product_id', 'description', 'quantity', 'unitcost', 'notes']);
-            $result = ['id' => self::requiredString($entry, 'id', 40)];
+            $result = ['id' => Id::fromInput($entry['id'] ?? null, 'id')];
             if (array_key_exists('lineno', $entry)) {
                 $result['lineno'] = self::positiveInteger($entry, 'lineno');
             }

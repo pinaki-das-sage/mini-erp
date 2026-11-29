@@ -47,7 +47,7 @@ final readonly class VendorModel
     }
 
     /** @return array<string, mixed>|null */
-    public function find(Actor $actor, string $id): ?array
+    public function find(Actor $actor, int $id): ?array
     {
         $rows = $this->connection->query(
             'SELECT ' . self::SELECT_COLUMNS . ' FROM ME_PUR_VENDOR WHERE CNYID = :company_id AND ID = :id',
@@ -67,11 +67,11 @@ final readonly class VendorModel
     }
 
     /** @param array<string, string|null> $values
-     *  @return array{id: string, cnyid: int, name: string}
+     *  @return array{id: int, cnyid: int, name: string}
      */
     public function create(Actor $actor, array $values): array
     {
-        $id = bin2hex(random_bytes(16));
+        $id = (int) $this->connection->query('SELECT ME_PUR_VENDOR_SEQ.NEXTVAL AS ID FROM DUAL')[0]['ID'];
         try {
             $vendorCode = (new TransactionManager($this->connection))->run(
                 static function (TransactionContext $tx) use ($actor, $values, $id): string {
@@ -110,7 +110,7 @@ final readonly class VendorModel
     }
 
     /** @param array{status?: string, payment_terms?: string} $changes */
-    public function update(Actor $actor, string $id, array $changes): array
+    public function update(Actor $actor, int $id, array $changes): array
     {
         return (new TransactionManager($this->connection))->run(
             function (TransactionContext $tx) use ($actor, $id, $changes): array {
@@ -145,7 +145,7 @@ final readonly class VendorModel
     {
         return [
             'cnyid' => (int) $row['CNYID'],
-            'id' => (string) $row['ID'],
+            'id' => (int) $row['ID'],
             'vendor_id' => (string) $row['VENDOR_ID'],
             'name' => $row['NAME'],
             'status' => $row['STATUS'] === null ? null : strtolower((string) $row['STATUS']),

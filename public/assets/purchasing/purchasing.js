@@ -223,6 +223,11 @@
             ? 'Draft: edit purchase details and item lines. Submit only after all changes are saved.'
             : 'Draft: edit the date and document notes. Values copied from the source are read-only.'
           : 'This document is ' + label(record.status) + '. Its header and lines are read-only.';
+        if (draft && record.recordtype !== 'order' && !record.source_document_id) {
+          find('#purchasing-state-description').textContent = record.recordtype === 'receiver'
+            ? 'This is an older, unlinked Draft. Create a receiver from a Submitted purchase order before receiving goods.'
+            : 'This is an older, unlinked Draft. Create an invoice from a Received receiver before submitting.';
+        }
         if (draft && can('purchasing.document:update')) actions.append(action('Edit draft', () => openDocument({ record })));
         if (record.source_document_id) actions.append(action('View source document', () => showDetail(record.source_document_id)));
         const child = state.records.find(doc => doc.source_document_id === record.id);
@@ -236,20 +241,30 @@
             !can('purchasing.document:create') || !can('purchasing.document:create_receiver')));
         }
         if (record.recordtype === 'receiver' && draft) {
-          const allowed = state.receivingAvailable && can('purchasing.document:update') && can('inventory.stock:receive');
-          actions.append(action('Receive all items into W01', () => receiveAll(record), !allowed));
-          find('#purchasing-integration-note').textContent = !state.receivingAvailable
-            ? 'Warehouse W01 only. Deploy the Inventory StockReceiptService before receiving goods.'
-            : allowed ? 'Whole-unit quantities are received into W01. Stock, order and receiver are saved together, once.'
-              : 'Receiving requires document update and Inventory stock receive permissions.';
+          const linked = Boolean(record.source_document_id);
+          const allowed = linked && state.receivingAvailable && can('purchasing.document:update') && can('inventory.stock:receive');
+          const receiveButton = action('Receive all items into W01', () => receiveAll(record), !allowed);
+          if (!linked) receiveButton.title = 'Create a receiver from a Submitted purchase order first.';
+          actions.append(receiveButton);
+          find('#purchasing-integration-note').textContent = !linked
+            ? 'This receiver has no linked purchase order. Open a Submitted purchase order, choose Create draft receiver, then receive the new document.'
+            : !state.receivingAvailable ? 'Warehouse W01 only. Deploy the Inventory StockReceiptService before receiving goods.'
+              : allowed ? 'Whole-unit quantities are received into W01. Stock, order and receiver are saved together, once.'
+                : 'Receiving requires document update and Inventory stock receive permissions.';
         }
         if (record.recordtype === 'receiver' && record.status === 'received' && !child) {
           actions.append(action('Create draft invoice', () => openDocument({ type: 'invoice', source: record }),
             !can('purchasing.document:create') || !can('purchasing.document:create_invoice')));
         }
         if (record.recordtype === 'invoice' && draft) {
-          actions.append(action('Post invoice', null, true));
-          find('#purchasing-integration-note').textContent = 'Invoice posting is not connected yet. This draft adds nothing to the vendor amount due. Posting will be enabled when the vendor balance ledger is integrated.';
+          const linked = Boolean(record.source_document_id);
+          const button = action('Submit invoice', () => submitInvoice(record),
+            !linked || !can('purchasing.document:update') || !can('purchasing.document:submit'));
+          if (!linked) button.title = 'Create the invoice from a Received receiver before submitting.';
+          actions.append(button);
+          find('#purchasing-integration-note').textContent = linked
+            ? 'Submit makes this invoice read-only and records its own amount due. No ledger entries or vendor balance changes are made.'
+            : 'Create a draft invoice from a Received receiver before submitting.';
         }
         if (record.status === 'pending') find('#purchasing-integration-note').textContent = 'This record uses the previous Pending state. It remains read-only; no automatic state conversion is performed.';
       }
@@ -286,8 +301,16 @@
     });
   }
 
+  async function submitInvoice(record) {
+    await saving(async () => {
+      const result = await request('documents/' + encodeURIComponent(record.id), { status: 'submitted' });
+      await load();
+      await showDetail(record.id);
+      message(result.message || 'Invoice submitted. No ledger entries were created.');
+    });
+  }
+
   async function receiveAll(record) {
-    if (!window.confirm('Receive all items on ' + record.docno + ' into W01? Decimal quantities round to whole units and document amounts are recalculated. Stock increases once and the receiver becomes read-only.')) return;
     await saving(async () => {
       const result = await request('documents/' + encodeURIComponent(record.id), { status: 'received' });
       await load();
@@ -309,6 +332,7 @@
   }
 
   function fillVendors(selected = '') {
+    selected = selected === '' ? '' : Number(selected);
     const select = docForm.elements.vendor_id;
     select.replaceChildren(new Option('Select an active vendor', ''));
     for (const vendor of state.vendors.values()) {
@@ -371,7 +395,7 @@
     if (!value) return;
     const date = new Date(value + 'T12:00:00Z');
     date.setUTCDate(date.getUTCDate() + ({ due_on_receipt: 0, net_15: 15, net_30: 30 }[docForm.elements.payment_terms.value] ?? 30));
-    find('#purchasing-due-date').textContent = 'Invoice due date: ' + date.toISOString().slice(0, 10) + '. No vendor balance change while Draft.';
+    find('#purchasing-due-date').textContent = 'Invoice due date: ' + date.toISOString().slice(0, 10) + '. Submission finalizes the invoice document without ledger entries.';
   }
 
   async function openDocument({ record = null, type = 'order', source = null } = {}) {
@@ -441,7 +465,7 @@
         : { recordtype: type, source_document_id: state.source.id,
           doc_date: fields.doc_date.value, notes: fields.notes.value.trim() };
     }
-    const payload = { vendor_id: fields.vendor_id.value, doc_date: fields.doc_date.value,
+    const payload = { vendor_id: Number(fields.vendor_id.value), doc_date: fields.doc_date.value,
       vendor_ref: fields.vendor_ref.value.trim(), delivery_addr: fields.delivery_addr.value.trim(),
       payment_terms: fields.payment_terms.value, notes: fields.notes.value.trim() };
     if (!record) Object.assign(payload, { recordtype: 'order' });
@@ -449,12 +473,12 @@
     if (!lines.length) throw new Error('Add at least one line.');
     payload.entries = lines.map(line => {
       const value = name => line.querySelector('[name="' + name + '"]').value;
-      return { ...(line.dataset.id ? { id: line.dataset.id } : {}), lineno: Number(line.dataset.lineno),
+      return { ...(line.dataset.id ? { id: Number(line.dataset.id) } : {}), lineno: Number(line.dataset.lineno),
         product_id: Number(value('product_id')), description: value('description').trim(),
         quantity: Math.round(Number(value('quantity'))), unitcost: Number(value('unitcost')), notes: value('notes').trim() };
     });
     if (record) {
-      const savedIds = lines.map(line => line.dataset.id).filter(Boolean);
+      const savedIds = lines.map(line => Number(line.dataset.id)).filter(Boolean);
       const removed = record.entries.filter(entry => !savedIds.includes(entry.id)).map(entry => entry.id);
       if (removed.length) payload.remove_entry_ids = removed;
     }
@@ -520,7 +544,7 @@
     if (event.target.name === 'quantity') event.target.setCustomValidity('');
   });
   docForm.elements.vendor_id.addEventListener('change', () => {
-    const vendor = state.vendors.get(docForm.elements.vendor_id.value);
+    const vendor = state.vendors.get(Number(docForm.elements.vendor_id.value));
     if (vendor) { docForm.elements.payment_terms.value = vendor.payment_terms; dueDate(); }
   });
   find('#purchasing-add-line').addEventListener('click', () => { addLine(); state.dirty = true; });

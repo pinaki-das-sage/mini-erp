@@ -57,7 +57,7 @@ final readonly class PurchasingDocumentModel
 
     /** @param array<string, mixed> $document
      *  @param list<array<string, mixed>> $entries
-     *  @return array{id: string, cnyid: int, name: string, message: string}
+     *  @return array{id: int, cnyid: int, name: string, message: string}
      */
     public function create(Actor $actor, array $document, array $entries): array
     {
@@ -77,7 +77,7 @@ final readonly class PurchasingDocumentModel
         } elseif ($sourceId !== null) {
             throw new AppError('VALIDATION_ERROR', 'A purchase order cannot use a source document.');
         }
-        $id = bin2hex(random_bytes(16));
+        $id = (int) $this->connection->query('SELECT ME_PUR_DOC_SEQ.NEXTVAL AS ID FROM DUAL')[0]['ID'];
         $typeField = match ($document['recordtype']) {
             'order' => 'order_id',
             'receiver' => 'receiver_id',
@@ -150,7 +150,7 @@ final readonly class PurchasingDocumentModel
     }
 
     /** Purchasing owns the transaction; Inventory joins it for each receipt line. */
-    public function receive(Actor $actor, string $id): array
+    public function receive(Actor $actor, int $id): array
     {
         $auth = new Authorization($this->connection);
         $auth->requirePermission($actor, 'purchasing.document', 'update');
@@ -161,13 +161,17 @@ final readonly class PurchasingDocumentModel
         return (new TransactionManager($this->connection))->run(
             function (TransactionContext $tx) use ($actor, $id): array {
                 $lookup = $tx->query(
-                    'SELECT SOURCE_DOC_ID FROM ME_PUR_DOC WHERE CNYID = :company_id AND ID = :id',
+                    'SELECT RECORDTYPE, SOURCE_DOC_ID FROM ME_PUR_DOC WHERE CNYID = :company_id AND ID = :id',
                     ['company_id' => $actor->companyId, 'id' => $id],
                 );
-                if ($lookup === [] || $lookup[0]['SOURCE_DOC_ID'] === null) {
-                    throw new AppError('NOT_FOUND', 'A source-linked receiver was not found.', 404);
+                if ($lookup === [] || strtolower((string) $lookup[0]['RECORDTYPE']) !== 'receiver') {
+                    throw new AppError('NOT_FOUND', 'Receiver not found.', 404);
                 }
-                $sourceId = (string) $lookup[0]['SOURCE_DOC_ID'];
+                if ($lookup[0]['SOURCE_DOC_ID'] === null) {
+                    throw new AppError('CONFLICT',
+                        'This receiver has no source purchase order. Open a Submitted purchase order and use Create draft receiver, then receive that new document.', 409);
+                }
+                $sourceId = (int) $lookup[0]['SOURCE_DOC_ID'];
                 // Lock the source first, matching the source-document creation lock order.
                 $orders = $tx->query(
                     "SELECT RECORDTYPE, STATUS, TO_CHAR(DOC_DATE, 'YYYY-MM-DD') AS DOC_DATE
@@ -182,7 +186,7 @@ final readonly class PurchasingDocumentModel
                 if ($orders === [] || $receivers === []
                     || strtolower((string) $orders[0]['RECORDTYPE']) !== 'order'
                     || strtolower((string) $receivers[0]['RECORDTYPE']) !== 'receiver'
-                    || $receivers[0]['SOURCE_DOC_ID'] !== $sourceId) {
+                    || (int) $receivers[0]['SOURCE_DOC_ID'] !== $sourceId) {
                     throw new AppError('CONFLICT', 'Receiver source does not match its purchase order.', 409);
                 }
                 $order = $orders[0];
@@ -206,7 +210,7 @@ final readonly class PurchasingDocumentModel
                     ['company_id' => $actor->companyId, 'doc_id' => $sourceId],
                 );
                 $lines = $tx->query(
-                    'SELECT ID, LINENO, PRODUCT_ID, DESCRIPTION, QUANTITY, UNITCOST, LINEAMOUNT FROM ME_PUR_DOC_ENTRY
+                    'SELECT ID, LEGACY_ID, LINENO, PRODUCT_ID, DESCRIPTION, QUANTITY, UNITCOST, LINEAMOUNT FROM ME_PUR_DOC_ENTRY
                      WHERE CNYID = :company_id AND DOC_ID = :doc_id ORDER BY PRODUCT_ID, LINENO, ID',
                     ['company_id' => $actor->companyId, 'doc_id' => $id],
                 );
@@ -242,8 +246,9 @@ final readonly class PurchasingDocumentModel
                 self::normalizeDocumentLines($tx, $actor, $id);
                 $inventory = new \MiniErp\inventory\StockReceiptService($this->connection);
                 foreach ($lines as $line) {
-                    // The stable receiver ENTRY ID is the Inventory movement's idempotency key.
-                    $inventory->receivePurchase($tx, $actor, (string) $line['ID'],
+                    // Preserve existing immutable movement source keys after ID conversion.
+                    $sourceKey = $line['LEGACY_ID'] ?? ('PUR_ENTRY_' . $line['ID']);
+                    $inventory->receivePurchase($tx, $actor, (string) $sourceKey,
                         (int) $line['PRODUCT_ID'], Quantity::fromStored($line['QUANTITY']));
                 }
                 $tx->execute(
@@ -261,7 +266,7 @@ final readonly class PurchasingDocumentModel
     /** @param array<string, mixed> $changes
      *  @return array<string, mixed>
      */
-    public function update(Actor $actor, string $id, array $changes): array
+    public function update(Actor $actor, int $id, array $changes): array
     {
         if (($changes['status'] ?? null) === 'received') {
             if (array_keys($changes) !== ['status']) {
@@ -273,7 +278,9 @@ final readonly class PurchasingDocumentModel
             return (new TransactionManager($this->connection))->run(
                 function (TransactionContext $tx) use ($actor, $id, $changes): array {
                     $rows = $tx->query(
-                        'SELECT RECORDTYPE, STATUS, VENDOR_ID, DOCNO, DOC_DATE, PAYMENT_TERMS, SOURCE_DOC_ID
+                        'SELECT RECORDTYPE, STATUS, VENDOR_ID, DOCNO,
+                                TO_CHAR(DOC_DATE, \'YYYY-MM-DD\') AS DOC_DATE,
+                                PAYMENT_TERMS, VENDOR_REF, DELIVERY_ADDR, SOURCE_DOC_ID
                          FROM ME_PUR_DOC WHERE CNYID = :company_id AND ID = :id FOR UPDATE',
                         ['company_id' => $actor->companyId, 'id' => $id],
                     );
@@ -287,38 +294,41 @@ final readonly class PurchasingDocumentModel
                     }
                     $nextStatus = $changes['status'] ?? 'draft';
                     if ($nextStatus !== 'draft') {
-                        if ($type !== 'order') {
-                            throw new AppError('DEPENDENCY_UNAVAILABLE',
-                                $type === 'receiver'
-                                    ? 'Use Receive all items to move a Draft receiver to Received.'
-                                    : 'Invoice posting is unavailable until the vendor balance ledger is connected.', $type === 'receiver' ? 409 : 503);
-                        }
-                        if ($nextStatus !== 'submitted') {
-                            throw new AppError('CONFLICT', 'A Draft order can only move to Submitted.', 409);
+                        if (!in_array($type, ['order', 'invoice'], true) || $nextStatus !== 'submitted') {
+                            throw new AppError('CONFLICT',
+                                $type === 'receiver' ? 'Use Receive all items to receive a Draft receiver.'
+                                    : 'A Draft order or invoice can only move to Submitted.', 409);
                         }
                         if (array_keys($changes) !== ['status']) {
-                            throw new AppError('VALIDATION_ERROR', 'Save Draft changes before submitting the order.');
+                            throw new AppError('VALIDATION_ERROR', 'Save Draft changes before submitting the document.');
                         }
                         (new Authorization($this->connection))->requirePermission($actor, 'purchasing.document', 'submit');
-                        if ($saved['DOC_DATE'] === null || !str_starts_with((string) $saved['DOCNO'], 'PO-')
-                            || strlen((string) $saved['DOCNO']) <= 3) {
-                            throw new AppError('VALIDATION_ERROR', 'Enter a valid order number and order date before submitting.');
+                        $prefix = $type === 'invoice' ? 'INV-' : 'PO-';
+                        if ($saved['DOC_DATE'] === null || !str_starts_with((string) $saved['DOCNO'], $prefix)
+                            || strlen((string) $saved['DOCNO']) <= strlen($prefix)) {
+                            throw new AppError('VALIDATION_ERROR', 'Enter a valid document number and date before submitting.');
                         }
-                        self::activeVendor($tx, $actor, $saved['VENDOR_ID']);
+                        if ($type === 'order') {
+                            self::activeVendor($tx, $actor, (int) $saved['VENDOR_ID']);
+                        } else {
+                            self::validateInvoiceSubmission($tx, $actor, $id, $saved);
+                        }
                         $lines = $tx->query(
                             'SELECT LINENO, PRODUCT_ID, DESCRIPTION, QUANTITY, UNITCOST FROM ME_PUR_DOC_ENTRY
                              WHERE CNYID = :company_id AND DOC_ID = :doc_id ORDER BY LINENO',
                             ['company_id' => $actor->companyId, 'doc_id' => $id],
                         );
                         if ($lines === []) {
-                            throw new AppError('VALIDATION_ERROR', 'Add at least one order line before submitting.');
+                            throw new AppError('VALIDATION_ERROR', 'Add at least one document line before submitting.');
                         }
                         foreach ($lines as $line) {
                             if ((int) $line['LINENO'] < 1 || trim((string) $line['DESCRIPTION']) === '') {
                                 throw new AppError('VALIDATION_ERROR', 'Every order line needs a positive line number and description.');
                             }
                             self::validLine($line['QUANTITY'], $line['UNITCOST']);
-                            self::requireProduct($tx, $actor, (int) $line['PRODUCT_ID']);
+                            if ($type === 'order') {
+                                self::requireProduct($tx, $actor, (int) $line['PRODUCT_ID']);
+                            }
                         }
                     }
                     if ($type !== 'order' && array_diff(array_keys($changes), ['doc_date', 'notes', 'status']) !== []) {
@@ -426,7 +436,20 @@ final readonly class PurchasingDocumentModel
                         ['total' => number_format((float) $totals[0]['TOTAL'], 2, '.', ''),
                             'company_id' => $actor->companyId, 'id' => $id],
                     );
-                    return ['id' => $id, 'status' => $nextStatus, 'message' => $nextStatus === 'submitted' ? 'Order submitted. Header and lines are now read-only.' : 'Draft saved.'];
+                    if ($type === 'invoice' && $nextStatus === 'submitted') {
+                        // This is an invoice's own outstanding amount, not a vendor/GL ledger entry.
+                        $tx->execute(
+                            'UPDATE ME_PUR_DOC SET AMOUNTDUE = :amount_due WHERE CNYID = :company_id AND ID = :id',
+                            ['amount_due' => number_format((float) $totals[0]['TOTAL'], 2, '.', ''),
+                                'company_id' => $actor->companyId, 'id' => $id],
+                        );
+                    }
+                    return ['id' => $id, 'status' => $nextStatus,
+                        'message' => $nextStatus === 'submitted'
+                            ? ($type === 'invoice'
+                                ? 'Invoice submitted. It is now read-only. No ledger entries were created.'
+                                : 'Order submitted. Header and lines are now read-only.')
+                            : 'Draft saved.'];
                 },
             );
         } catch (DatabaseError $error) {
@@ -454,7 +477,7 @@ final readonly class PurchasingDocumentModel
     }
 
     /** @return array<string, mixed>|null */
-    public function find(Actor $actor, string $id): ?array
+    public function find(Actor $actor, int $id): ?array
     {
         $documents = self::assemble($this->connection->query(
             'SELECT ' . self::DOCUMENT_SELECT . '
@@ -468,7 +491,7 @@ final readonly class PurchasingDocumentModel
     }
 
     /** @return list<array<string, mixed>> */
-    public function listEntries(Actor $actor, ?string $documentId): array
+    public function listEntries(Actor $actor, ?int $documentId): array
     {
         $where = 'CNYID = :company_id';
         $bindings = ['company_id' => $actor->companyId];
@@ -487,7 +510,7 @@ final readonly class PurchasingDocumentModel
     }
 
     /** @return array<string, mixed>|null */
-    public function findEntry(Actor $actor, string $id): ?array
+    public function findEntry(Actor $actor, int $id): ?array
     {
         $rows = $this->connection->query(
             "SELECT CNYID, ID, DOC_ID, LINENO, PRODUCT_ID, DESCRIPTION, QUANTITY, UNITCOST, LINEAMOUNT,
@@ -507,14 +530,14 @@ final readonly class PurchasingDocumentModel
     {
         $documents = [];
         foreach ($rows as $row) {
-            $id = (string) $row['DOC_ID'];
+            $id = (int) $row['DOC_ID'];
             if (!isset($documents[$id])) {
                 $type = strtolower((string) $row['RECORDTYPE']);
                 $documents[$id] = [
                     'cnyid' => (int) $row['DOC_CNYID'],
                     'id' => $id,
                     'docno' => $row['DOCNO'],
-                    'vendor_id' => $row['VENDOR_ID'],
+                    'vendor_id' => (int) $row['VENDOR_ID'],
                     'doc_date' => $row['DOC_DATE'],
                     'vendor_ref' => $row['VENDOR_REF'],
                     'delivery_addr' => $row['DELIVERY_ADDR'],
@@ -522,7 +545,7 @@ final readonly class PurchasingDocumentModel
                     'status' => $row['STATUS'] === null ? null : strtolower((string) $row['STATUS']),
                     'duedate' => $row['DUEDATE'],
                     'recordtype' => $type,
-                    'source_document_id' => $row['SOURCE_DOC_ID'],
+                    'source_document_id' => $row['SOURCE_DOC_ID'] === null ? null : (int) $row['SOURCE_DOC_ID'],
                     'warehouse_id' => self::WAREHOUSE,
                     'notes' => $row['DOC_NOTES'],
                     'amountdue' => self::numberOrNull($row['AMOUNTDUE']),
@@ -541,7 +564,7 @@ final readonly class PurchasingDocumentModel
                 };
                 if ($typeField !== null) {
                     $dbField = strtoupper($typeField);
-                    $documents[$id][$typeField] = $row[$dbField] === null ? $id : (string) $row[$dbField];
+                    $documents[$id][$typeField] = $row[$dbField] === null ? (string) $id : (string) $row[$dbField];
                 }
             }
             if ($row['ENTRY_ID'] !== null) {
@@ -556,8 +579,8 @@ final readonly class PurchasingDocumentModel
     {
         return [
             'cnyid' => (int) $row['ENTRY_CNYID'],
-            'id' => (string) $row['ENTRY_ID'],
-            'doc_id' => (string) $row['ENTRY_DOC_ID'],
+            'id' => (int) $row['ENTRY_ID'],
+            'doc_id' => (int) $row['ENTRY_DOC_ID'],
             'lineno' => $row['LINENO'] === null ? null : (int) $row['LINENO'],
             'product_id' => $row['PRODUCT_ID'] === null ? null : (int) $row['PRODUCT_ID'],
             'description' => $row['DESCRIPTION'],
@@ -577,8 +600,8 @@ final readonly class PurchasingDocumentModel
     {
         return [
             'cnyid' => (int) $row['CNYID'],
-            'id' => (string) $row['ID'],
-            'doc_id' => (string) $row['DOC_ID'],
+            'id' => (int) $row['ID'],
+            'doc_id' => (int) $row['DOC_ID'],
             'lineno' => $row['LINENO'] === null ? null : (int) $row['LINENO'],
             'product_id' => $row['PRODUCT_ID'] === null ? null : (int) $row['PRODUCT_ID'],
             'description' => $row['DESCRIPTION'],
@@ -623,7 +646,7 @@ final readonly class PurchasingDocumentModel
             throw new AppError('CONFLICT', 'A downstream document already exists for this source.', 409);
         }
         if ($type === 'receiver') {
-            self::normalizeDocumentLines($tx, $actor, (string) $source['ID']);
+            self::normalizeDocumentLines($tx, $actor, (int) $source['ID']);
         }
         $rows = $tx->query(
             'SELECT LINENO, PRODUCT_ID, DESCRIPTION, QUANTITY, UNITCOST, LINEAMOUNT, NOTES
@@ -649,7 +672,7 @@ final readonly class PurchasingDocumentModel
                 'notes' => $row['NOTES'],
             ];
         }
-        $document['vendor_id'] = $source['VENDOR_ID'];
+        $document['vendor_id'] = (int) $source['VENDOR_ID'];
         $document['vendor_ref'] = $source['VENDOR_REF'];
         $document['delivery_addr'] = $source['DELIVERY_ADDR'];
         $document['payment_terms'] = $source['PAYMENT_TERMS'];
@@ -662,7 +685,7 @@ final readonly class PurchasingDocumentModel
     }
 
     /** Caller holds the document header lock. No schema change or commit is needed. */
-    private static function normalizeDocumentLines(TransactionContext $tx, Actor $actor, string $documentId): void
+    private static function normalizeDocumentLines(TransactionContext $tx, Actor $actor, int $documentId): void
     {
         $lines = $tx->query(
             'SELECT ID, QUANTITY, UNITCOST, LINEAMOUNT FROM ME_PUR_DOC_ENTRY
@@ -697,7 +720,63 @@ final readonly class PurchasingDocumentModel
         );
     }
 
-    private static function activeVendor(TransactionContext $tx, Actor $actor, string $vendorId): void
+    /** Submission finalizes this invoice document only; it never posts a ledger. */
+    private static function validateInvoiceSubmission(TransactionContext $tx, Actor $actor, int $id, array $invoice): void
+    {
+        if ($invoice['SOURCE_DOC_ID'] === null) {
+            throw new AppError('CONFLICT', 'Create this invoice from a Received receiver before submitting.', 409);
+        }
+        $sources = $tx->query(
+            "SELECT RECORDTYPE, STATUS, VENDOR_ID, PAYMENT_TERMS, VENDOR_REF, DELIVERY_ADDR,
+                    TO_CHAR(DOC_DATE, 'YYYY-MM-DD') AS DOC_DATE
+             FROM ME_PUR_DOC WHERE CNYID = :company_id AND ID = :id",
+            ['company_id' => $actor->companyId, 'id' => $invoice['SOURCE_DOC_ID']],
+        );
+        if ($sources === [] || strtolower((string) $sources[0]['RECORDTYPE']) !== 'receiver'
+            || strtolower((string) $sources[0]['STATUS']) !== 'received') {
+            throw new AppError('CONFLICT', 'The invoice source must be a Received receiver.', 409);
+        }
+        $source = $sources[0];
+        if ($invoice['DOC_DATE'] === null || $source['DOC_DATE'] === null
+            || $invoice['DOC_DATE'] < $source['DOC_DATE']) {
+            throw new AppError('VALIDATION_ERROR', 'Invoice date must be on or after the receipt date.');
+        }
+        foreach (['VENDOR_ID', 'PAYMENT_TERMS', 'VENDOR_REF', 'DELIVERY_ADDR'] as $field) {
+            if ((string) $invoice[$field] !== (string) $source[$field]) {
+                throw new AppError('VALIDATION_ERROR', 'Invoice header values must match its source receiver.');
+            }
+        }
+        $sql = 'SELECT LINENO, PRODUCT_ID, DESCRIPTION, QUANTITY, UNITCOST, LINEAMOUNT
+                FROM ME_PUR_DOC_ENTRY WHERE CNYID = :company_id AND DOC_ID = :doc_id ORDER BY LINENO, ID';
+        $sourceLines = $tx->query($sql, ['company_id' => $actor->companyId, 'doc_id' => $invoice['SOURCE_DOC_ID']]);
+        $lines = $tx->query($sql, ['company_id' => $actor->companyId, 'doc_id' => $id]);
+        if ($lines === [] || count($lines) !== count($sourceLines)) {
+            throw new AppError('VALIDATION_ERROR', 'Invoice lines must match every source receiver line.');
+        }
+        $total = 0.0;
+        foreach ($lines as $index => $line) {
+            $original = $sourceLines[$index];
+            if ((int) $line['LINENO'] !== (int) $original['LINENO']
+                || (int) $line['PRODUCT_ID'] !== (int) $original['PRODUCT_ID']
+                || (float) $line['QUANTITY'] !== (float) $original['QUANTITY']
+                || $line['DESCRIPTION'] !== $original['DESCRIPTION']
+                || number_format((float) $line['UNITCOST'], 2, '.', '') !== number_format((float) $original['UNITCOST'], 2, '.', '')
+                || number_format((float) $line['LINEAMOUNT'], 2, '.', '') !== number_format((float) $original['LINEAMOUNT'], 2, '.', '')) {
+                throw new AppError('VALIDATION_ERROR', 'Invoice item values must match the source receiver.');
+            }
+            self::validLine($line['QUANTITY'], $line['UNITCOST']);
+            $expected = round(Quantity::fromStored($line['QUANTITY']) * (float) $line['UNITCOST'], 2, PHP_ROUND_HALF_UP);
+            if (number_format($expected, 2, '.', '') !== number_format((float) $line['LINEAMOUNT'], 2, '.', '')) {
+                throw new AppError('VALIDATION_ERROR', 'Invoice line amounts must match quantity multiplied by unit cost.');
+            }
+            $total += (float) $line['LINEAMOUNT'];
+        }
+        if (!is_finite($total) || $total <= 0 || $total >= 1e18) {
+            throw new AppError('VALIDATION_ERROR', 'Invoice total must be positive and within the supported amount.');
+        }
+    }
+
+    private static function activeVendor(TransactionContext $tx, Actor $actor, int $vendorId): void
     {
         $rows = $tx->query(
             'SELECT STATUS FROM ME_PUR_VENDOR WHERE CNYID = :company_id AND ID = :id FOR UPDATE',
@@ -738,7 +817,7 @@ final readonly class PurchasingDocumentModel
     }
 
     /** @param array<string, mixed> $entry */
-    private static function insertEntry(TransactionContext $tx, Actor $actor, string $documentId, array $entry): void
+    private static function insertEntry(TransactionContext $tx, Actor $actor, int $documentId, array $entry): void
     {
         $entry['quantity'] = Quantity::fromInput($entry['quantity']);
         self::validLine($entry['quantity'], $entry['unitcost']);
@@ -754,7 +833,7 @@ final readonly class PurchasingDocumentModel
                     (:company_id, :id, :doc_id, :lineno, :product_id, :description, :quantity, :unitcost,
                      :lineamount, :notes, :created_by, :modified_by, SYSTIMESTAMP, SYSTIMESTAMP)',
                 [
-                    'company_id' => $actor->companyId, 'id' => bin2hex(random_bytes(16)),
+                    'company_id' => $actor->companyId, 'id' => (int) $tx->query('SELECT ME_PUR_ENTRY_SEQ.NEXTVAL AS ID FROM DUAL')[0]['ID'],
                     'doc_id' => $documentId, 'lineno' => $entry['lineno'], 'product_id' => $entry['product_id'],
                     'description' => $entry['description'], 'quantity' => $entry['quantity'],
                     'unitcost' => $entry['unitcost'], 'lineamount' => $entry['lineamount'],

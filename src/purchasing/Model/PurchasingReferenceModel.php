@@ -27,7 +27,7 @@ final readonly class PurchasingReferenceModel
     public function vendors(Actor $actor, string $search): array
     {
         return array_map(static fn (array $row): array => [
-            'id' => (string) $row['ID'], 'name' => $row['NAME'], 'code' => $row['VENDOR_ID'],
+            'id' => (int) $row['ID'], 'name' => $row['NAME'], 'code' => $row['VENDOR_ID'],
             'status' => strtolower((string) $row['STATUS']), 'payment_terms' => $row['PAYMENT_TERMS'],
         ], $this->connection->query(
             'SELECT ID, NAME, VENDOR_ID, STATUS, PAYMENT_TERMS FROM ME_PUR_VENDOR
