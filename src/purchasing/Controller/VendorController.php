@@ -6,6 +6,7 @@ namespace MiniErp\purchasing\Controller;
 use MiniErp\purchasing\Model\VendorModel;
 use MiniErp\shared\Api;
 use MiniErp\shared\AppError;
+use MiniErp\purchasing\Id;
 use MiniErp\shared\security\Actor;
 
 final readonly class VendorController
@@ -28,7 +29,7 @@ final readonly class VendorController
         return $this->vendors->list($actor, $page, $filters);
     }
 
-    /** @return array{id: string, cnyid: int, name: string, message: string} */
+    /** @return array{id: int, cnyid: int, name: string, message: string} */
     public function create(Actor $actor, array $input, array $params, array $query): array
     {
         self::allowFields($input, [
@@ -77,7 +78,7 @@ final readonly class VendorController
     /** @return array<string, mixed> */
     public function get(Actor $actor, array $input, array $params, array $query): array
     {
-        self::validateId($params['id']);
+        $params['id'] = Id::fromRoute($params['id']);
         $vendor = $this->vendors->find($actor, $params['id']);
         if ($vendor === null) {
             throw new AppError('NOT_FOUND', 'Vendor not found.', 404);
@@ -85,10 +86,10 @@ final readonly class VendorController
         return $vendor;
     }
 
-    /** @return array{id: string, cnyid: int, name: string, message: string} */
+    /** @return array{id: int, cnyid: int, name: string, message: string} */
     public function update(Actor $actor, array $input, array $params, array $query): array
     {
-        self::validateId($params['id']);
+        $params['id'] = Id::fromRoute($params['id']);
         self::allowFields($input, ['status', 'payment_terms']);
         if ($input === []) {
             throw new AppError('VALIDATION_ERROR', 'Provide status or payment_terms to update.');
@@ -109,13 +110,6 @@ final readonly class VendorController
         $unknown = array_diff(array_keys($input), $allowed);
         if ($unknown !== []) {
             throw new AppError('VALIDATION_ERROR', 'Unsupported field: ' . (string) reset($unknown) . '.');
-        }
-    }
-
-    private static function validateId(string $id): void
-    {
-        if ($id === '' || strlen($id) > 40) {
-            throw new AppError('VALIDATION_ERROR', 'id must be a non-empty string of at most 40 characters.');
         }
     }
 

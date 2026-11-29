@@ -332,6 +332,7 @@
   }
 
   function fillVendors(selected = '') {
+    selected = selected === '' ? '' : Number(selected);
     const select = docForm.elements.vendor_id;
     select.replaceChildren(new Option('Select an active vendor', ''));
     for (const vendor of state.vendors.values()) {
@@ -464,7 +465,7 @@
         : { docno: fields.docno.value.trim(), recordtype: type, source_document_id: state.source.id,
           doc_date: fields.doc_date.value, notes: fields.notes.value.trim() };
     }
-    const payload = { vendor_id: fields.vendor_id.value, doc_date: fields.doc_date.value,
+    const payload = { vendor_id: Number(fields.vendor_id.value), doc_date: fields.doc_date.value,
       vendor_ref: fields.vendor_ref.value.trim(), delivery_addr: fields.delivery_addr.value.trim(),
       payment_terms: fields.payment_terms.value, notes: fields.notes.value.trim() };
     if (!record) Object.assign(payload, { docno: fields.docno.value.trim(), recordtype: 'order' });
@@ -472,12 +473,12 @@
     if (!lines.length) throw new Error('Add at least one line.');
     payload.entries = lines.map(line => {
       const value = name => line.querySelector('[name="' + name + '"]').value;
-      return { ...(line.dataset.id ? { id: line.dataset.id } : {}), lineno: Number(line.dataset.lineno),
+      return { ...(line.dataset.id ? { id: Number(line.dataset.id) } : {}), lineno: Number(line.dataset.lineno),
         product_id: Number(value('product_id')), description: value('description').trim(),
         quantity: Math.round(Number(value('quantity'))), unitcost: Number(value('unitcost')), notes: value('notes').trim() };
     });
     if (record) {
-      const savedIds = lines.map(line => line.dataset.id).filter(Boolean);
+      const savedIds = lines.map(line => Number(line.dataset.id)).filter(Boolean);
       const removed = record.entries.filter(entry => !savedIds.includes(entry.id)).map(entry => entry.id);
       if (removed.length) payload.remove_entry_ids = removed;
     }
@@ -543,7 +544,7 @@
     if (event.target.name === 'quantity') event.target.setCustomValidity('');
   });
   docForm.elements.vendor_id.addEventListener('change', () => {
-    const vendor = state.vendors.get(docForm.elements.vendor_id.value);
+    const vendor = state.vendors.get(Number(docForm.elements.vendor_id.value));
     if (vendor) { docForm.elements.payment_terms.value = vendor.payment_terms; dueDate(); }
   });
   find('#purchasing-add-line').addEventListener('click', () => { addLine(); state.dirty = true; });
