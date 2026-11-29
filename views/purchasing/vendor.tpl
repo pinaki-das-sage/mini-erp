@@ -1,6 +1,6 @@
 <form id="purchasing-vendor" class="panel" method="post" action="{$basePath}/api/purchasing/vendors" hidden>
   <h2>New vendor</h2><div class="purchasing-grid">
-  <label>Vendor code <input name="vendor_id" type="text" maxlength="20" required pattern="[A-Za-z0-9-]+"></label>
+  <div class="purchase-summary"><strong>Vendor code</strong><span>Assigned when saved (V-001, V-002, ...)</span></div>
   <label>Vendor name <input name="name" type="text" maxlength="100" required></label>
   <label>Contact person <input name="contact" type="text" maxlength="100"></label>
   <label>Email <input name="email" type="email" maxlength="100"></label>

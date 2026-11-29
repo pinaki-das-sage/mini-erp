@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MiniErp\purchasing\Model;
 
 use MiniErp\shared\AppError;
+use MiniErp\purchasing\Numbering;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\database\DatabaseError;
 use MiniErp\shared\database\TransactionContext;
@@ -72,28 +73,32 @@ final readonly class VendorModel
     {
         $id = bin2hex(random_bytes(16));
         try {
-            (new TransactionManager($this->connection))->run(
-                static fn (TransactionContext $tx): int => $tx->execute(
-                    'INSERT INTO ME_PUR_VENDOR
-                        (CNYID, ID, VENDOR_ID, NAME, STATUS, CONTACT, EMAIL, PHONE, ADDR_1, ADDR_2,
-                         CITY, STATE, POSTAL_CODE, COUNTRY, PAYMENT_TERMS, CREATEDBY, MODIFIEDBY,
-                         WHENCREATED, WHENMODIFIED)
-                     VALUES
-                        (:company_id, :id, :vendor_id, :name, :status, :contact, :email, :phone, :addr_1, :addr_2,
-                         :city, :state, :postal_code, :country, :payment_terms, :created_by, :modified_by,
-                         SYSTIMESTAMP, SYSTIMESTAMP)',
-                    [
-                        'company_id' => $actor->companyId, 'id' => $id,
-                        'vendor_id' => $values['vendor_id'], 'name' => $values['name'],
-                        'status' => $values['status'], 'contact' => $values['contact'],
-                        'email' => $values['email'], 'phone' => $values['phone'],
-                        'addr_1' => $values['addr_1'], 'addr_2' => $values['addr_2'],
-                        'city' => $values['city'], 'state' => $values['state'],
-                        'postal_code' => $values['postal_code'], 'country' => $values['country'],
-                        'payment_terms' => $values['payment_terms'],
-                        'created_by' => $actor->id, 'modified_by' => $actor->id,
-                    ],
-                ),
+            $vendorCode = (new TransactionManager($this->connection))->run(
+                static function (TransactionContext $tx) use ($actor, $values, $id): string {
+                    $values['vendor_id'] = Numbering::next($tx, $actor, 'vendor');
+                    $tx->execute(
+                        'INSERT INTO ME_PUR_VENDOR
+                            (CNYID, ID, VENDOR_ID, NAME, STATUS, CONTACT, EMAIL, PHONE, ADDR_1, ADDR_2,
+                             CITY, STATE, POSTAL_CODE, COUNTRY, PAYMENT_TERMS, CREATEDBY, MODIFIEDBY,
+                             WHENCREATED, WHENMODIFIED)
+                         VALUES
+                            (:company_id, :id, :vendor_id, :name, :status, :contact, :email, :phone, :addr_1, :addr_2,
+                             :city, :state, :postal_code, :country, :payment_terms, :created_by, :modified_by,
+                             SYSTIMESTAMP, SYSTIMESTAMP)',
+                        [
+                            'company_id' => $actor->companyId, 'id' => $id,
+                            'vendor_id' => $values['vendor_id'], 'name' => $values['name'],
+                            'status' => $values['status'], 'contact' => $values['contact'],
+                            'email' => $values['email'], 'phone' => $values['phone'],
+                            'addr_1' => $values['addr_1'], 'addr_2' => $values['addr_2'],
+                            'city' => $values['city'], 'state' => $values['state'],
+                            'postal_code' => $values['postal_code'], 'country' => $values['country'],
+                            'payment_terms' => $values['payment_terms'],
+                            'created_by' => $actor->id, 'modified_by' => $actor->id,
+                        ],
+                    );
+                    return $values['vendor_id'];
+                },
             );
         } catch (DatabaseError $error) {
             if ($error->oracleCode === 1) {
@@ -101,7 +106,7 @@ final readonly class VendorModel
             }
             throw $error;
         }
-        return ['id' => $id, 'cnyid' => $actor->companyId, 'name' => $values['name']];
+        return ['id' => $id, 'cnyid' => $actor->companyId, 'vendor_id' => $vendorCode, 'name' => $values['name']];
     }
 
     /** @param array{status?: string, payment_terms?: string} $changes */

@@ -232,8 +232,7 @@ paths:
 
           | --- | --- |
 
-          | `vendor_id` | Required; 1-20 letters, numbers or hyphens; unique within company; immutable
-          after save. |
+          | `vendor_id` | Automatically assigned as V-001, V-002, etc. Omit from requests. |
 
           | `name` | Required; trim surrounding spaces; must not be blank; maximum 100 characters. |
 
@@ -473,8 +472,8 @@ paths:
                 $ref: "#/components/examples/VendorInvoiceRequest"
             schema:
               $ref: "#/components/schemas/PurchaseDocumentCreate"
-        description: Create the document and all entries together. docno and vendor_id are inputs. recordtype may
-          be order, receiver or invoice; if omitted it is inferred from the docno prefix. Entry IDs,
+        description: Create documents with automatically generated document numbers and type IDs. vendor_id selects an existing vendor. recordtype may
+          be order, receiver or invoice; if omitted it defaults to order. Entry IDs,
           company, audit fields and parent links are assigned automatically. Optional doc_id must match
           the generated parent ID. lineamount is calculated and a supplied value must match it. Null
           input values are not accepted.
@@ -504,10 +503,11 @@ paths:
                     type: object
                     additionalProperties: false
                     required:
-                      - id
-                      - cnyid
-                      - name
-                      - message
+                    - id
+                    - cnyid
+                    - name
+                    - message
+                    - docno
                     properties:
                       id:
                         type: string
@@ -529,6 +529,18 @@ paths:
                         x-oracle-type: VARCHAR2(100)
                       message:
                         type: string
+                      docno:
+                        type: string
+                        readOnly: true
+                      order_id:
+                        type: string
+                        readOnly: true
+                      receiver_id:
+                        type: string
+                        readOnly: true
+                      invoice_id:
+                        type: string
+                        readOnly: true
                   error:
                     type: "null"
               examples:
@@ -1210,10 +1222,9 @@ components:
           whencreated: 2026-11-18T09:00:00.000Z
           whenmodified: 2026-11-18T09:00:00.000Z
     PurchaseOrderRequest:
-      summary: "order: show order_id only"
+      summary: 'order: show order_id only'
       value:
-        docno: PO-000203
-        vendor_id: "101"
+        vendor_id: '101'
         doc_date: 2026-11-20
         vendor_ref: QUOTE-001
         delivery_addr: 12 Market Road, London
@@ -1221,20 +1232,20 @@ components:
         status: draft
         recordtype: order
         entries:
-          - lineno: 1
-            product_id: 1001
-            description: Office chair
-            quantity: 2
-            unitcost: 125.5
-            lineamount: 251
-            notes: Deliver to reception
-          - lineno: 2
-            product_id: 1002
-            description: Desk lamp
-            quantity: 1
-            unitcost: 45
-            lineamount: 45
-            notes: Pack separately
+        - lineno: 1
+          product_id: 1001
+          description: Office chair
+          quantity: 2
+          unitcost: 125.5
+          lineamount: 251
+          notes: Deliver to reception
+        - lineno: 2
+          product_id: 1002
+          description: Desk lamp
+          quantity: 1
+          unitcost: 45
+          lineamount: 45
+          notes: Pack separately
     PurchaseOrderResponse:
       summary: Sample JSON response
       value:
@@ -1258,31 +1269,12 @@ components:
         order_id: "201"
         entries: []
     ReceiverRequest:
-      summary: "receiver: show receiver_id only"
+      summary: 'receiver: show receiver_id only'
       value:
-        docno: RCV-000203
-        vendor_id: "101"
-        doc_date: 2026-11-20
-        vendor_ref: QUOTE-001
-        delivery_addr: 12 Market Road, London
-        payment_terms: net_30
-        status: draft
         recordtype: receiver
-        entries:
-          - lineno: 1
-            product_id: 1001
-            description: Office chair
-            quantity: 2
-            unitcost: 125.5
-            lineamount: 251
-            notes: Deliver to reception
-          - lineno: 2
-            product_id: 1002
-            description: Desk lamp
-            quantity: 1
-            unitcost: 45
-            lineamount: 45
-            notes: Pack separately
+        source_document_id: '201'
+        doc_date: '2026-11-20'
+        notes: Copied from source document.
     ReceiverResponse:
       summary: Sample JSON response
       value:
@@ -1306,32 +1298,12 @@ components:
         receiver_id: "301"
         entries: []
     VendorInvoiceRequest:
-      summary: "invoice: show invoice_id only"
+      summary: 'invoice: show invoice_id only'
       value:
-        docno: INV-000203
-        vendor_id: "101"
-        doc_date: 2026-11-20
-        vendor_ref: QUOTE-001
-        delivery_addr: 12 Market Road, London
-        payment_terms: net_30
-        status: draft
         recordtype: invoice
-        duedate: 2026-12-20
-        entries:
-          - lineno: 1
-            product_id: 1001
-            description: Office chair
-            quantity: 2
-            unitcost: 125.5
-            lineamount: 251
-            notes: Deliver to reception
-          - lineno: 2
-            product_id: 1002
-            description: Desk lamp
-            quantity: 1
-            unitcost: 45
-            lineamount: 45
-            notes: Pack separately
+        source_document_id: '301'
+        doc_date: '2026-11-20'
+        notes: Copied from source document.
     VendorInvoiceResponse:
       summary: Sample JSON response
       value:
@@ -1490,17 +1462,16 @@ components:
     VendorCreateRequest:
       summary: Sample JSON request body for POST /purchasing/vendors
       value:
-        vendor_id: V-002
         name: Northstar Supplies
         status: active
         contact: Alex Smith
         email: alex@example.test
-        phone: "9876543210"
+        phone: '9876543210'
         addr_1: 12 Market Road
         addr_2: Suite 2
         city: London
         state: Greater London
-        postal_code: "00123"
+        postal_code: '00123'
         country: United Kingdom
         payment_terms: net_30
     VendorUpdateRequest:
@@ -1533,10 +1504,11 @@ components:
     VendorSaved:
       summary: JSON response after creating a me_pur_vendor record
       value:
-        id: "103"
+        id: '103'
         cnyid: 7
         name: Northstar Supplies
         message: Vendor created successfully.
+        vendor_id: V-001
     VendorUpdated:
       summary: JSON response after updating and deactivating a vendor
       value:
@@ -1547,24 +1519,30 @@ components:
     PurchaseOrderCreated:
       summary: Purchase order created successfully
       value:
-        id: "203"
+        id: '203'
         cnyid: 7
-        name: PO-000203
+        name: PO-001
         message: Purchase order created successfully.
+        docno: PO-001
+        order_id: PO-001
     ReceiverCreated:
       summary: Receiver created successfully
       value:
-        id: "203"
+        id: '203'
         cnyid: 7
-        name: RCV-000203
+        name: RCV-001
         message: Receiver created successfully.
+        docno: RCV-001
+        receiver_id: RCV-001
     VendorInvoiceCreated:
       summary: Vendor invoice created successfully
       value:
-        id: "203"
+        id: '203'
         cnyid: 7
-        name: INV-000203
+        name: INV-001
         message: Vendor invoice created successfully.
+        docno: INV-001
+        invoice_id: INV-001
     VendorList:
       summary: Dummy vendor list; POST-created vendors also appear here.
       value:
@@ -1659,10 +1637,11 @@ components:
         operation_id: null
         current_version: null
         result:
-          id: "103"
+          id: '103'
           cnyid: 7
           name: Northstar Supplies
           message: Vendor created successfully.
+          vendor_id: V-001
         error: null
     VendorReadSuccess:
       summary: JSON get response (numeric id is a path parameter, not a JSON body)
@@ -1784,10 +1763,12 @@ components:
         operation_id: null
         current_version: null
         result:
-          id: "203"
+          id: '203'
           cnyid: 7
-          name: PO-000203
+          name: PO-001
           message: Purchase order created successfully.
+          docno: PO-001
+          order_id: PO-001
         error: null
     ReceiverCreatedSuccess:
       summary: Receiver created successfully
@@ -1796,10 +1777,12 @@ components:
         operation_id: null
         current_version: null
         result:
-          id: "203"
+          id: '203'
           cnyid: 7
-          name: RCV-000203
+          name: RCV-001
           message: Receiver created successfully.
+          docno: RCV-001
+          receiver_id: RCV-001
         error: null
     VendorInvoiceCreatedSuccess:
       summary: Vendor invoice created successfully
@@ -1808,10 +1791,12 @@ components:
         operation_id: null
         current_version: null
         result:
-          id: "203"
+          id: '203'
           cnyid: 7
-          name: INV-000203
+          name: INV-001
           message: Vendor invoice created successfully.
+          docno: INV-001
+          invoice_id: INV-001
         error: null
     PurchaseOrderResponseSuccess:
       summary: Sample JSON response
@@ -2237,24 +2222,24 @@ components:
           maxLength: 20
           x-oracle-type: VARCHAR2(20)
     VendorCreate:
-      description: Create a vendor. Company, record ID and audit fields are assigned by the server and cannot
-        be supplied.
+      description: 'Create a vendor. Omit vendor_id: the server generates V-001, V-002, etc. separately for each
+        company.'
       type: object
       additionalProperties: false
       required:
-        - vendor_id
-        - name
-        - addr_1
-        - city
-        - country
+      - name
+      - addr_1
+      - city
+      - country
       properties:
         vendor_id:
           type: string
           minLength: 1
           maxLength: 20
           pattern: ^[A-Za-z0-9-]+$
-          description: Vendor ID. Unique within company and immutable after creation.
+          description: Automatically assigned vendor code. Omit from requests.
           x-oracle-type: VARCHAR2(20)
+          readOnly: true
         name:
           type: string
           minLength: 1
@@ -2265,8 +2250,8 @@ components:
         status:
           type: string
           enum:
-            - active
-            - inactive
+          - active
+          - inactive
           default: active
           description: Status. Active or Inactive; defaults to active on create. Use update to deactivate/reactivate.
           maxLength: 10
@@ -2287,9 +2272,9 @@ components:
           minLength: 10
           maxLength: 20
           pattern: ^[6-9][0-9]{9}$
-          example: "9876543210"
-          description: "Optional Indian mobile number: 10 digits starting with 6, 7, 8 or 9. Example: 9876543210.
-            No country code or spaces."
+          example: '9876543210'
+          description: 'Optional Indian mobile number: 10 digits starting with 6, 7, 8 or 9. Example: 9876543210.
+            No country code or spaces.'
           x-oracle-type: VARCHAR2(20)
         addr_1:
           type: string
@@ -2331,9 +2316,9 @@ components:
         payment_terms:
           type: string
           enum:
-            - due_on_receipt
-            - net_15
-            - net_30
+          - due_on_receipt
+          - net_15
+          - net_30
           default: net_30
           description: Payment Terms. Due on receipt, Net 15 or Net 30; defaults to net_30 on create.
           maxLength: 20
@@ -2439,17 +2424,17 @@ components:
       type: object
       additionalProperties: false
       required:
-        - docno
-        - vendor_id
-        - doc_date
-        - entries
+      - vendor_id
+      - doc_date
+      - entries
       properties:
         docno:
           type: string
           maxLength: 20
           pattern: ^PO-
-          description: Unique document number beginning with PO-.
+          description: Automatically generated PO-001 style code. Omit from requests.
           x-oracle-type: VARCHAR2(20)
+          readOnly: true
         vendor_id:
           type: string
           maxLength: 40
@@ -2458,15 +2443,16 @@ components:
         recordtype:
           type: string
           enum:
-            - order
+          - order
           maxLength: 10
           x-oracle-type: VARCHAR2(10)
         order_id:
           type: string
-          description: Optional type key. Defaults to the generated document ID.
+          description: Automatically generated PO-001 style code. Omit from requests.
           maxLength: 40
           x-oracle-type: VARCHAR2(40)
           minLength: 1
+          readOnly: true
         doc_date:
           type: string
           format: date
@@ -2484,19 +2470,19 @@ components:
         payment_terms:
           type: string
           enum:
-            - due_on_receipt
-            - net_15
-            - net_30
+          - due_on_receipt
+          - net_15
+          - net_30
           maxLength: 20
           x-oracle-type: VARCHAR2(20)
         status:
           type: string
           enum:
-            - draft
-            - pending
-            - received
-            - submitted
-            - completed
+          - draft
+          - pending
+          - received
+          - submitted
+          - completed
           maxLength: 10
           x-oracle-type: VARCHAR2(10)
         duedate:
@@ -2508,155 +2494,85 @@ components:
           type: array
           minItems: 1
           items:
-            $ref: "#/components/schemas/DocumentEntryCreate"
+            $ref: '#/components/schemas/DocumentEntryCreate'
+      description: 'Create a Draft order. Omit docno and order_id: the server assigns the same PO-001 style code
+        to both.'
     ReceiverCreate:
       type: object
       additionalProperties: false
+      description: Create a Draft receiver from its source. Copied values are assigned by the server, together with
+        docno and receiver_id (RCV-001).
       required:
-        - docno
-        - vendor_id
-        - doc_date
-        - entries
+      - recordtype
+      - source_document_id
+      - doc_date
       properties:
-        docno:
-          type: string
-          maxLength: 20
-          pattern: ^RCV-
-          description: Unique document number beginning with RCV-.
-          x-oracle-type: VARCHAR2(20)
-        vendor_id:
-          type: string
-          maxLength: 40
-          x-oracle-type: VARCHAR2(40)
-          minLength: 1
         recordtype:
           type: string
           enum:
-            - receiver
-          maxLength: 10
-          x-oracle-type: VARCHAR2(10)
-        receiver_id:
+          - receiver
+        source_document_id:
           type: string
-          description: Optional type key. Defaults to the generated document ID.
-          maxLength: 40
-          x-oracle-type: VARCHAR2(40)
           minLength: 1
+          maxLength: 40
+          description: Internal ID of the Submitted order.
         doc_date:
           type: string
           format: date
-          x-oracle-type: DATE
-        vendor_ref:
+        notes:
           type: string
-          maxLength: 40
-          x-oracle-type: VARCHAR2(40)
-        delivery_addr:
-          type: string
-          minLength: 1
-          pattern: \S
-          maxLength: 400
-          x-oracle-type: VARCHAR2(400)
-        payment_terms:
-          type: string
-          enum:
-            - due_on_receipt
-            - net_15
-            - net_30
-          maxLength: 20
-          x-oracle-type: VARCHAR2(20)
+          maxLength: 500
         status:
           type: string
           enum:
-            - draft
-            - pending
-            - received
-            - submitted
-            - completed
-          maxLength: 10
-          x-oracle-type: VARCHAR2(10)
-        duedate:
+          - draft
+          default: draft
+        docno:
           type: string
-          format: date
-          description: Optional invoice due date; must agree with date and payment_terms.
-          x-oracle-type: DATE
-        entries:
-          type: array
-          minItems: 1
-          items:
-            $ref: "#/components/schemas/DocumentEntryCreate"
+          readOnly: true
+          description: Automatically generated RCV-001 style number.
+        receiver_id:
+          type: string
+          readOnly: true
+          description: Same generated value as docno.
     InvoiceCreate:
       type: object
       additionalProperties: false
+      description: Create a Draft invoice from its source. Copied values are assigned by the server, together with
+        docno and invoice_id (INV-001).
       required:
-        - docno
-        - vendor_id
-        - doc_date
-        - entries
+      - recordtype
+      - source_document_id
+      - doc_date
       properties:
-        docno:
-          type: string
-          maxLength: 20
-          pattern: ^INV-
-          description: Unique document number beginning with INV-.
-          x-oracle-type: VARCHAR2(20)
-        vendor_id:
-          type: string
-          maxLength: 40
-          x-oracle-type: VARCHAR2(40)
-          minLength: 1
         recordtype:
           type: string
           enum:
-            - invoice
-          maxLength: 10
-          x-oracle-type: VARCHAR2(10)
-        invoice_id:
+          - invoice
+        source_document_id:
           type: string
-          description: Optional type key. Defaults to the generated document ID.
-          maxLength: 40
-          x-oracle-type: VARCHAR2(40)
           minLength: 1
+          maxLength: 40
+          description: Internal ID of the Received receiver.
         doc_date:
           type: string
           format: date
-          x-oracle-type: DATE
-        vendor_ref:
+        notes:
           type: string
-          maxLength: 40
-          x-oracle-type: VARCHAR2(40)
-        delivery_addr:
-          type: string
-          minLength: 1
-          pattern: \S
-          maxLength: 400
-          x-oracle-type: VARCHAR2(400)
-        payment_terms:
-          type: string
-          enum:
-            - due_on_receipt
-            - net_15
-            - net_30
-          maxLength: 20
-          x-oracle-type: VARCHAR2(20)
+          maxLength: 500
         status:
           type: string
           enum:
-            - draft
-            - pending
-            - received
-            - submitted
-            - completed
-          maxLength: 10
-          x-oracle-type: VARCHAR2(10)
-        duedate:
+          - draft
+          default: draft
+        docno:
           type: string
-          format: date
-          description: Optional invoice due date; must agree with date and payment_terms.
-          x-oracle-type: DATE
-        entries:
-          type: array
-          minItems: 1
-          items:
-            $ref: "#/components/schemas/DocumentEntryCreate"
+          readOnly: true
+          description: Automatically generated INV-001 style number.
+        invoice_id:
+          type: string
+          readOnly: true
+          description: Same generated value as docno.
     PurchaseDocumentCreate:
       oneOf:
         - $ref: "#/components/schemas/OrderCreate"
@@ -3719,10 +3635,11 @@ components:
                 type: object
                 additionalProperties: false
                 required:
-                  - id
-                  - cnyid
-                  - name
-                  - message
+                - id
+                - cnyid
+                - name
+                - message
+                - vendor_id
                 properties:
                   id:
                     type: string
@@ -3744,6 +3661,10 @@ components:
                     x-oracle-type: VARCHAR2(100)
                   message:
                     type: string
+                  vendor_id:
+                    type: string
+                    readOnly: true
+                    example: V-001
               error:
                 type: "null"
           examples:

@@ -3,7 +3,7 @@
   <p id="purchasing-source-summary" class="purchase-notice" hidden></p>
   <input type="hidden" name="recordtype" value="order">
   <div class="purchasing-grid">
-    <label>Document number * <input name="docno" required maxlength="20" placeholder="PO-0001" pattern="PO-.+"></label>
+    <label>Document number <input name="docno" readonly placeholder="Assigned when saved"></label>
     <label>Vendor * <select name="vendor_id" required><option value="">Select an active vendor</option></select></label>
     <label><span id="purchasing-date-label">Order date *</span><input name="doc_date" type="date" required></label>
     <div class="purchase-summary"><strong>Warehouse</strong><span>W01 (single warehouse)</span></div>

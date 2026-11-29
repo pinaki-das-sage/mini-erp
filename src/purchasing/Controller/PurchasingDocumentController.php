@@ -42,56 +42,24 @@ final readonly class PurchasingDocumentController
             throw new AppError('VALIDATION_ERROR', 'Document creation does not accept query parameters.');
         }
         self::allowFields($input, [
-            'docno', 'vendor_id', 'recordtype', 'order_id', 'receiver_id', 'invoice_id',
+            'vendor_id', 'recordtype',
             'doc_date', 'vendor_ref', 'delivery_addr', 'payment_terms', 'status', 'duedate', 'entries', 'source_document_id', 'notes',
         ]);
-        $docno = self::requiredString($input, 'docno', 20);
-        if (array_key_exists('recordtype', $input) && !is_string($input['recordtype'])) {
-            throw new AppError('VALIDATION_ERROR', 'recordtype must be a string.');
-        }
-        $type = $input['recordtype'] ?? match (true) {
-            str_starts_with($docno, 'PO-') => 'order',
-            str_starts_with($docno, 'RCV-') => 'receiver',
-            str_starts_with($docno, 'INV-') => 'invoice',
-            default => '',
-        };
-        if (!is_string($type)) {
+        $type = $input['recordtype'] ?? 'order';
+        if (!is_string($type) || !in_array($type, ['order', 'receiver', 'invoice'], true)) {
             throw new AppError('VALIDATION_ERROR', 'recordtype must be order, receiver or invoice.');
-        }
-        $prefix = match ($type) {
-            'order' => 'PO-',
-            'receiver' => 'RCV-',
-            'invoice' => 'INV-',
-            default => null,
-        };
-        if ($prefix === null || !str_starts_with($docno, $prefix) || strlen($docno) <= strlen($prefix)) {
-            throw new AppError('VALIDATION_ERROR', 'docno prefix must match recordtype.');
-        }
-        $typeField = match ($type) {
-            'order' => 'order_id',
-            'receiver' => 'receiver_id',
-            'invoice' => 'invoice_id',
-        };
-        foreach (['order_id', 'receiver_id', 'invoice_id'] as $field) {
-            if ($field !== $typeField && array_key_exists($field, $input)) {
-                throw new AppError('VALIDATION_ERROR', $field . ' is not valid for this recordtype.');
-            }
         }
         if (array_key_exists('status', $input) && $input['status'] !== 'draft') {
             throw new AppError('VALIDATION_ERROR', 'New documents must start in Draft.');
         }
         if ($type !== 'order') {
-            self::allowFields($input, ['docno', 'recordtype', 'source_document_id', 'doc_date', 'notes', 'status']);
+            self::allowFields($input, ['recordtype', 'source_document_id', 'doc_date', 'notes', 'status']);
             $document = [
-                'docno' => $docno, 'recordtype' => $type, 'status' => 'draft',
+                'recordtype' => $type, 'status' => 'draft',
                 'source_document_id' => self::requiredString($input, 'source_document_id', 40),
                 'doc_date' => self::date(self::requiredString($input, 'doc_date', 10), 'doc_date'),
                 'notes' => self::optionalString($input, 'notes', 500),
             ];
-            $duplicate = $this->documents->duplicateKey($actor, $document);
-            if ($duplicate !== null) {
-                throw new AppError('CONFLICT', $duplicate . ' already exists in this company.', 409);
-            }
             return $this->documents->create($actor, $document, []);
         }
         if (array_key_exists('source_document_id', $input)) {
@@ -99,7 +67,6 @@ final readonly class PurchasingDocumentController
         }
         $document = [
             'notes' => self::optionalString($input, 'notes', 500),
-            'docno' => $docno,
             'vendor_id' => self::requiredString($input, 'vendor_id', 40),
             'recordtype' => $type,
             'doc_date' => self::date(self::requiredString($input, 'doc_date', 10), 'doc_date'),
@@ -111,9 +78,6 @@ final readonly class PurchasingDocumentController
                 ? self::date(self::requiredString($input, 'duedate', 10), 'duedate')
                 : null,
         ];
-        if (array_key_exists($typeField, $input)) {
-            $document[$typeField] = self::requiredString($input, $typeField, 40);
-        }
         if ($type === 'invoice') {
             $expectedDueDate = self::dueDate($document['doc_date'], $document['payment_terms']);
             if ($document['duedate'] !== null && $document['duedate'] !== $expectedDueDate) {
@@ -128,10 +92,6 @@ final readonly class PurchasingDocumentController
         $lineNumbers = [];
         foreach ($input['entries'] as $entry) {
             $entries[] = self::createEntry(self::entryObject($entry), $lineNumbers);
-        }
-        $duplicateField = $this->documents->duplicateKey($actor, $document);
-        if ($duplicateField !== null) {
-            throw new AppError('CONFLICT', $duplicateField . ' already exists in this company.', 409);
         }
         return $this->documents->create($actor, $document, $entries);
     }

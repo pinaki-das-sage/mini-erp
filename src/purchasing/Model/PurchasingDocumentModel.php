@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MiniErp\purchasing\Model;
 
 use MiniErp\shared\AppError;
+use MiniErp\purchasing\Numbering;
 use MiniErp\purchasing\Quantity;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\database\DatabaseError;
@@ -84,14 +85,16 @@ final readonly class PurchasingDocumentModel
         };
         try {
             (new TransactionManager($this->connection))->run(
-                function (TransactionContext $tx) use ($actor, $document, $entries, $id, $typeField): void {
+                function (TransactionContext $tx) use ($actor, &$document, $entries, $id): void {
+                    // Allocate before locking vendor/source records for consistent lock ordering.
+                    $document['docno'] = Numbering::next($tx, $actor, $document['recordtype']);
                     if (($document['source_document_id'] ?? null) !== null) {
                         [$document, $entries] = self::sourceDraft($tx, $actor, $document);
                     } else {
                         self::activeVendor($tx, $actor, $document['vendor_id']);
                     }
                     $total = self::total($entries);
-                    $typeId = $document[$typeField] ?? $id;
+                    $typeId = $document['docno'];
                     $tx->execute(
                         'INSERT INTO ME_PUR_DOC
                             (CNYID, ID, VENDOR_ID, DOCNO, SOURCE_DOC_ID, NOTES, DOC_DATE, VENDOR_REF, DELIVERY_ADDR, PAYMENT_TERMS,
@@ -135,6 +138,8 @@ final readonly class PurchasingDocumentModel
             'id' => $id,
             'cnyid' => $actor->companyId,
             'name' => $document['docno'],
+            'docno' => $document['docno'],
+            $typeField => $document['docno'],
             'message' => ucfirst($document['recordtype']) . ' created successfully.',
         ];
     }

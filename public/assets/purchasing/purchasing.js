@@ -392,10 +392,10 @@
       const fields = docForm.elements;
       fields.recordtype.value = type;
       const prefix = { order: 'PO-', receiver: 'RCV-', invoice: 'INV-' }[type];
-      fields.docno.placeholder = prefix + '0001';
-      fields.docno.pattern = prefix + '.+';
+      fields.docno.placeholder = 'Assigned when saved (' + prefix + '001)';
+      fields.docno.removeAttribute('pattern');
       fields.docno.value = record?.docno || '';
-      fields.docno.readOnly = Boolean(record);
+      fields.docno.readOnly = true;
       const header = record || source;
       fillVendors(header?.vendor_id || '');
       for (const name of ['vendor_ref', 'delivery_addr', 'payment_terms']) fields[name].value = header?.[name] || (name === 'payment_terms' ? 'net_30' : '');
@@ -428,7 +428,7 @@
       find('#purchasing-detail').hidden = true;
       docForm.hidden = false;
       message('');
-      (record ? fields.doc_date : fields.docno).focus();
+      fields.doc_date.focus();
     } catch (error) { message(error.message, true); }
   }
 
@@ -438,13 +438,13 @@
     const fields = docForm.elements;
     if (type !== 'order') {
       return record ? { doc_date: fields.doc_date.value, notes: fields.notes.value.trim() }
-        : { docno: fields.docno.value.trim(), recordtype: type, source_document_id: state.source.id,
+        : { recordtype: type, source_document_id: state.source.id,
           doc_date: fields.doc_date.value, notes: fields.notes.value.trim() };
     }
     const payload = { vendor_id: fields.vendor_id.value, doc_date: fields.doc_date.value,
       vendor_ref: fields.vendor_ref.value.trim(), delivery_addr: fields.delivery_addr.value.trim(),
       payment_terms: fields.payment_terms.value, notes: fields.notes.value.trim() };
-    if (!record) Object.assign(payload, { docno: fields.docno.value.trim(), recordtype: 'order' });
+    if (!record) Object.assign(payload, { recordtype: 'order' });
     const lines = [...find('#purchasing-lines').children];
     if (!lines.length) throw new Error('Add at least one line.');
     payload.entries = lines.map(line => {

@@ -32,11 +32,10 @@ final readonly class VendorController
     public function create(Actor $actor, array $input, array $params, array $query): array
     {
         self::allowFields($input, [
-            'vendor_id', 'name', 'status', 'contact', 'email', 'phone', 'addr_1', 'addr_2',
+            'name', 'status', 'contact', 'email', 'phone', 'addr_1', 'addr_2',
             'city', 'state', 'postal_code', 'country', 'payment_terms',
         ]);
         $values = [
-            'vendor_id' => self::requiredString($input, 'vendor_id', 20),
             'name' => trim(self::requiredString($input, 'name', 100)),
             'status' => self::enum($input, 'status', ['active', 'inactive'], 'active'),
             'contact' => self::optionalString($input, 'contact', 100),
@@ -50,9 +49,6 @@ final readonly class VendorController
             'country' => trim(self::requiredString($input, 'country', 80)),
             'payment_terms' => self::enum($input, 'payment_terms', self::PAYMENT_TERMS, 'net_30'),
         ];
-        if (!preg_match('/\A[A-Za-z0-9-]+\z/', $values['vendor_id'])) {
-            throw new AppError('VALIDATION_ERROR', 'vendor_id must contain only letters, numbers or hyphens.');
-        }
         foreach (['name', 'addr_1', 'city', 'country'] as $field) {
             if ($values[$field] === '') {
                 throw new AppError('VALIDATION_ERROR', $field . ' must not be blank.');
@@ -66,9 +62,6 @@ final readonly class VendorController
         }
         if ($values['postal_code'] !== null && !preg_match('/\A[A-Za-z0-9]+\z/', $values['postal_code'])) {
             throw new AppError('VALIDATION_ERROR', 'postal_code must contain only letters and numbers.');
-        }
-        if ($this->vendors->codeExists($actor, $values['vendor_id'])) {
-            throw new AppError('CONFLICT', 'A vendor with this vendor_id already exists in this company.', 409);
         }
         $saved = $this->vendors->create($actor, $values);
         return $saved + ['message' => 'Vendor created successfully.'];
