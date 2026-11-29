@@ -14,3 +14,4 @@ return [
         CONSTRAINT ME_PUR_NUMBERING_NUM_CK CHECK (LAST_NUMBER >= 1)
     )',
 ];
+
