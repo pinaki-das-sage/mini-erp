@@ -16,8 +16,8 @@ try {
     }
     $command = $argv[1] ?? 'help';
     if ($command === 'help') {
-        echo "Commands: doctor [--offline], migrate [--module=shared|sales], bootstrap, seed, company:create CODE [NAME]\n";
-        echo "Migrations default to Shared only; --module=sales applies Shared before Sales.\n";
+        echo "Commands: doctor [--offline], migrate [component], bootstrap, seed, company:create CODE [NAME]\n";
+        echo "migrate discovers all NNN-component directories under database/migrations in order.\n";
         echo "Write commands use the configured Oracle connection; --confirm-schema=NAME is optional.\n";
         exit(0);
     }
@@ -67,12 +67,19 @@ try {
     }
     echo 'Oracle connection OK. Schema: ' . $schema . "\n";
     if ($command === 'migrate') {
-        $runner = new MigrationRunner($connection);
-        $components = $migrationModule === 'sales' ? ['shared', 'sales'] : ['shared'];
-        foreach ($components as $component) {
-            $completed = $runner->apply(dirname(__DIR__) . '/database/migrations/' . $component);
-            $label = $component === 'shared' ? 'Applied: ' : 'Applied sales migrations: ';
-            echo $completed === [] ? "No pending $component migrations.\n" : $label . implode(', ', $completed) . "\n";
+        $component = null;
+        foreach (array_slice($argv, 2) as $argument) {
+            if (str_starts_with($argument, '--confirm-schema=')) {
+                continue;
+            }
+            if ($component !== null || str_starts_with($argument, '-')) {
+                throw new InvalidArgumentException('Usage: migrate [component] [--confirm-schema=NAME].');
+            }
+            $component = $argument;
+        }
+        $completed = (new MigrationRunner($connection))->applyAll(dirname(__DIR__) . '/database/migrations', $component);
+        foreach ($completed as $name => $versions) {
+            echo $versions === [] ? "No pending $name migrations.\n" : 'Applied: ' . implode(', ', $versions) . " (component: $name)\n";
         }
     } elseif ($command === 'bootstrap' || $command === 'company:create') {
         $username = $_ENV['BOOTSTRAP_ADMIN_USER'] ?? getenv('BOOTSTRAP_ADMIN_USER');

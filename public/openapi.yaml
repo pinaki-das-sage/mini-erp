@@ -2,16 +2,49 @@ openapi: 3.1.0
 
 info:
   title: Mini ERP API
+  description: >
+    OpenAPI contract for the Mini ERP Sales and Logistics modules. This document describes API routes and payloads. It does not implement the backend. Confirm the deployed application base URL, credentials, and permission names with the team.
   version: 1.0.0
 
 servers:
   - url: ./api/v1
+    description: Versioned API base URL
+
+tags:
+  - name: Authentication
+  - name: "Sales - Customers"
+  - name: "Sales - Sales Quotes"
+  - name: "Sales - Sales Orders"
+  - name: "Sales - Sales Invoices"
+  - name: "Sales - Customer Payments"
+  - name: "Logistics - Vehicles"
+  - name: "Logistics - Drivers"
+  - name: "Logistics - Trips"
+  - name: Metadata
+  - name: Logistics - Trip Lines
+    description: Read saved trip lines, related trip/Sales/product data and current stock balances.
+
+x-tagGroups:
+  - name: Common
+    tags: [ Authentication, Metadata ]
+  - name: Sales
+    tags:
+      - "Sales - Customers"
+      - "Sales - Sales Quotes"
+      - "Sales - Sales Orders"
+      - "Sales - Sales Invoices"
+      - "Sales - Customer Payments"
+  - name: Logistics
+    tags:
+      - "Logistics - Vehicles"
+      - "Logistics - Drivers"
+      - "Logistics - Trips"
+      - Logistics - Trip Lines
 
 security:
-  - { bearerAuth: [] }
+  - bearerAuth: []
 
 paths:
-
   /auth/login:
     post:
       security: []
@@ -49,9 +82,664 @@ paths:
       operationId: getCurrentUser
       responses: { "200": { $ref: "#/components/responses/Identity" }, default: { $ref: "#/components/responses/Error" } }
 
+  /meta/permissions:
+    get:
+      tags: [ Metadata ]
+      summary: List registered permissions
+      operationId: getPermissions
+      responses:
+        '200':
+          description: Registered permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccess'
+
+  /meta/enums:
+    get:
+      tags: [ Metadata ]
+      summary: Get API enumeration values
+      operationId: getEnums
+      responses:
+        '200':
+          description: Enumeration values
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccess'
+
+  /meta/contract:
+    get:
+      tags: [ Metadata ]
+      summary: Get API contract metadata
+      operationId: getContract
+      responses:
+        '200':
+          description: API contract metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccess'
+
+  /logistics/vehicles:
+    post:
+      tags:
+        - Logistics - Vehicles
+      summary: Create a vehicle
+      operationId: createVehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/VehicleCommand'
+                - type: object
+                  required: [ vehicle_code, registration_number, capacity ]
+                  properties:
+                    vehicle_code:
+                      type: integer
+                      minimum: 1
+                      example: 307
+                    registration_number:
+                      type: string
+                      maxLength: 40
+                      example: KA01AB1234
+                    capacity:
+                      $ref: '#/components/schemas/PositiveKilograms'
+                    description:
+                      type: [ string, 'null' ]
+                      maxLength: 255
+                    is_active:
+                      type: string
+                      default: "T"
+      responses:
+        '201':
+          description: Vehicle created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags:
+        - Logistics - Vehicles
+      summary: List vehicles
+      operationId: listVehicles
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paged vehicle list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /logistics/vehicles/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags:
+        - Logistics - Vehicles
+      summary: Get a vehicle
+      operationId: getVehicle
+      responses:
+        '200':
+          description: Vehicle details and availability
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /logistics/drivers:
+    post:
+      tags: [ "Logistics - Drivers" ]
+      summary: Create a driver profile
+      operationId: createDriver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - type: object
+                  required: [ driver_code, first_name, last_name, licence_number, licence_expiry ]
+                  properties:
+                    driver_code:
+                      type: string
+                      maxLength: 30
+                    user_id:
+                      type: [ integer, 'null' ]
+                      minimum: 1
+                    first_name:
+                      type: string
+                      maxLength: 100
+                    last_name:
+                      type: string
+                      maxLength: 100
+                    phone:
+                      type: [ string, 'null' ]
+                      maxLength: 30
+                    licence_number:
+                      type: string
+                      maxLength: 50
+                    licence_expiry:
+                      type: string
+                      format: date
+                    isactive:
+                      type: string
+                      enum: [ 'T', 'F' ]
+                      default: 'T'
+      responses:
+        '201':
+          description: Driver created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [ "Logistics - Drivers" ]
+      summary: List drivers
+      operationId: listDrivers
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paged driver list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /logistics/drivers/eligible:
+    get:
+      tags: [ "Logistics - Drivers" ]
+      summary: List Drivers eligible for Trip assignment
+      description: >
+        Returns active same-company Drivers with a valid active linked Foundation account (when linked), no other active Draft/Dispatched Trip assignment, and a licence expiry on or after the business date represented by planned_departure_at. Licence eligibility is evaluated for the requested departure date, not the current date.
+      operationId: listEligibleDrivers
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: planned_departure_at
+          in: query
+          required: true
+          description: ISO-8601 departure timestamp including its UTC offset.
+          schema:
+            type: string
+            format: date-time
+          example: '2026-11-30T09:00:00+05:30'
+        - name: exclude_trip_id
+          in: query
+          required: false
+          description: Exclude this Draft Trip when checking resource availability during edit.
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Eligible Drivers for the planned departure date
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /logistics/drivers/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [ "Logistics - Drivers" ]
+      summary: Get a driver
+      operationId: getDriver
+      responses:
+        '200':
+          description: Driver details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /logistics/drivers/{id}/update:
+    post:
+      tags: [ "Logistics - Drivers" ]
+      summary: Update a driver profile
+      description: >
+        A Driver assigned to a Draft or Dispatched Trip cannot be deactivated. The attempt returns 409 and leaves all Driver fields unchanged. Delivered or Cancelled Trip history alone does not block deactivation. ISACTIVE is administrative and is never changed by Trip assignment, dispatch, delivery or cancellation. Reactivation from F to T is allowed with normal validation. Retaining the same numeric linked ME_USERS.ID is valid; only another active Driver linked to that user causes a duplicate-user conflict. Driver code and linked user cannot change after first Trip use.
+      operationId: updateDriver
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ driver_code, first_name, last_name, licence_number, licence_expiry ]
+              properties:
+                driver_code:
+                  type: string
+                  maxLength: 30
+                user_id:
+                  type: [ integer, 'null' ]
+                  minimum: 1
+                first_name:
+                  type: string
+                  maxLength: 100
+                last_name:
+                  type: string
+                  maxLength: 100
+                phone:
+                  type: [ string, 'null' ]
+                  maxLength: 30
+                licence_number:
+                  type: string
+                  maxLength: 50
+                licence_expiry:
+                  type: string
+                  format: date
+                isactive:
+                  type: string
+                  enum: [ 'T', 'F' ]
+      responses:
+        '200':
+          description: Driver updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /logistics/drivers/{id}/delete:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [ "Logistics - Drivers" ]
+      summary: Delete or deactivate a driver profile
+      description: >
+        A driver never referenced by a Trip may be deleted. A driver with historical Trip references is deactivated. A driver assigned to a Draft or Dispatched Trip cannot be deleted or deactivated; the attempt returns 409 and leaves the Driver unchanged. The Driver row is locked before checking assignments, serializing deletion/deactivation with Trip assignment. Delivered or Cancelled history alone permits deactivation.
+      operationId: deleteDriver
+      requestBody:
+        required: true
+        description: The API requires a JSON content type on writes; send an empty object.
+        content:
+          application/json:
+            schema:
+              type: object
+              maxProperties: 0
+            example: {}
+      responses:
+        '200':
+          description: Empty object returned after the driver is deleted or deactivated
+          content:
+            application/json:
+              schema:
+                type: object
+                maxProperties: 0
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /logistics/driver-users:
+    get:
+      tags: [ "Logistics - Drivers" ]
+      summary: List Foundation users eligible to link to a Driver profile
+      description: >
+        Returns active Foundation users in the authenticated company who are not already linked to another active Driver profile. The numeric ME_USERS.ID is returned as the Driver USER_ID foreign key; the Foundation USER_ID is exposed only as identity/display/search information. This lookup is separate from eligible Drivers used for Trip assignment. The company is derived from the authenticated actor.
+      operationId: listEligibleDriverUsers
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: search
+          in: query
+          description: Match Foundation USER_ID, username, or display name.
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Eligible driver user accounts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DriverUserListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /logistics/sales-orders/eligible:
+    get:
+      tags: [ "Logistics - Trips" ]
+      summary: List eligible Sales Orders for whole-Order Trip assignment
+      description: >
+        Returns same-company Submitted Sales Orders with saved lines and no current Trip assignment. Each eligible Order can be assigned to exactly one Trip containing every saved Order line.
+      operationId: listEligibleTripSalesOrders
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: Eligible Sales Orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EligibleTripSalesOrderListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /logistics/trips:
+    post:
+      tags: [ "Logistics - Trips" ]
+      summary: Create a Draft Trip for one complete Sales Order
+      description: >
+        One complete Submitted Sales Order is assigned to one Trip. Every saved Order line is included automatically; partial mappings and a second active Trip for the Order are rejected. Every line shares that Trip's reference and status. Product identity, quantity, line weight and Sales Order identity come from locked server-side data. The complete Order load is checked against Vehicle capacity. Draft assignment keeps the Order Submitted; dispatching the complete Trip moves it to In Progress, and delivering the complete Trip closes it. Draft cancellation clears the complete assignment. Invoice creation is a separate Sales action. The selected Driver's licence must be valid on the planned departure date. Logistics locks the Sales Order before Vehicle/Driver resources and creates all TripLines in the same outer transaction as the Sales callback.
+      operationId: createTrip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ order_number, trip_code, vehicle_id, driver_id, planned_departure_at ]
+              properties:
+                order_number:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{1,20}$'
+                  example: SO-000000000000022
+                trip_code:
+                  type: integer
+                  minimum: 1
+                  example: 1001
+                vehicle_id:
+                  type: integer
+                  minimum: 1
+                driver_id:
+                  type: integer
+                  minimum: 1
+                planned_departure_at:
+                  type: string
+                  format: date-time
+                  example: '2026-11-26T10:00:00+05:30'
+              example:
+                order_number: SO-000000000000141
+                trip_code: 1010
+                vehicle_id: 5
+                driver_id: 61
+                planned_departure_at: '2026-11-29T10:00:00+05:30'
+      responses:
+        '201':
+          description: Draft trip created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    get:
+      tags: [ "Logistics - Trips" ]
+      summary: List trips
+      operationId: listTrips
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Paged trips
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripListEnvelope'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /logistics/trips/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [ "Logistics - Trips" ]
+      summary: Get a trip
+      operationId: getTrip
+      responses:
+        '200':
+          description: Trip detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripEnvelope'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /logistics/trips/{id}/update:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [ "Logistics - Trips" ]
+      summary: Update a Draft trip's Vehicle, Driver and planned departure
+      description: >
+        Updates Trip resources only. Logistics locks the Trip, then its Sales Order, before locking Vehicle/Driver resources. The complete Sales Order assignment remains on this Trip. The selected Driver's licence must be valid on the resulting planned departure date. The changes commit or roll back together in the Logistics transaction.
+      operationId: updateTrip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ vehicle_id, driver_id, planned_departure_at ]
+              properties:
+                vehicle_id:
+                  type: integer
+                  minimum: 1
+                driver_id:
+                  type: integer
+                  minimum: 1
+                planned_departure_at:
+                  type: string
+                  format: date-time
+                  example: '2026-11-26T11:00:00+05:30'
+      responses:
+        '200':
+          description: Draft trip updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /logistics/trips/{id}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [ "Logistics - Trips" ]
+      summary: Cancel a Draft trip
+      description: >
+        Cancels the complete Draft Trip and clears the complete Sales Order assignment. Dispatched or Delivered Trips cannot be cancelled. A required cancellation reason is saved; Trip and TripLine history remain. The Sales Order remains or returns to Submitted, and Inventory On Hand is unchanged. Logistics locks the Trip and all TripLines before the Sales Order, then records cancellation and its complete line mapping in the shared outer transaction. A committed retry verifies the saved cancellation read-only and does not invoke the callback again.
+      operationId: cancelTrip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [ reason ]
+              properties:
+                reason:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  example: Vehicle unavailable
+      responses:
+        '200':
+          description: Complete Draft Trip cancelled and Vehicle/Driver released
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /logistics/trips/{id}/dispatch:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [ "Logistics - Trips" ]
+      summary: Dispatch the complete Draft Trip
+      description: >
+        Draft -> Dispatched for the complete Trip and every saved Order line. Logistics locks the Trip and all TripLines, then the Sales Order, before revalidating Vehicle/Driver eligibility and consuming every Inventory reservation. The complete mapping is sent to Sales in the shared outer transaction; all Logistics, Inventory and Sales writes commit or roll back together. The Sales Order moves from Submitted to In Progress. A committed retry verifies the complete saved Trip mapping and consumed reservations read-only; it does not consume Inventory again or invoke the Sales callback again.
+      operationId: dispatchTrip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+              example: {}
+      responses:
+        '200':
+          description: Trip dispatched
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /logistics/trips/{id}/deliver:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [ "Logistics - Trips" ]
+      summary: Complete delivery of a Dispatched trip
+      description: >
+        Dispatched -> Delivered for the complete Trip and every saved Order line. Logistics locks the Trip and all TripLines, then the Sales Order, and sends the complete mapping to recordDelivery() in the shared outer transaction. Sales closes the Order. Delivery may be performed by the authenticated user linked to the assigned Driver, or by an authorized Admin; both require the Logistics Trip update permission and are limited to Trips in the authenticated company. Admin does not bypass Trip state, Sales or Inventory validation. A 403 is returned when neither condition is satisfied. DELIVERED_BY records the authenticated actor. Delivery does not create or modify an Invoice; Invoice creation remains a separate Sales action. A committed retry verifies saved state read-only and does not invoke the Sales callback again.
+      operationId: deliverTrip
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+              example: {}
+      responses:
+        '200':
+          description: Trip delivered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
   /sales/customers:
     post:
-      tags: [ Customers ]
+      tags: [ Sales - Customers ]
       summary: Create a Customer
       operationId: createCustomer
       requestBody:
@@ -66,13 +754,13 @@ paths:
               country: India
       responses: { "201": { $ref: "#/components/responses/Customer" }, default: { $ref: "#/components/responses/CustomerQuoteError" } }
     get:
-      tags: [ Customers ]
+      tags: [ Sales - Customers ]
       summary: List Customers
       operationId: listCustomers
       parameters:
         - { $ref: "#/components/parameters/Search" }
         - { $ref: "#/components/parameters/CustomerActive" }
-        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/SalesPage" }
         - { $ref: "#/components/parameters/PageSize" }
       responses:
         "200": { $ref: "#/components/responses/CustomerList" }
@@ -82,7 +770,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/CustomerRecordIdPath" }
     get:
-      tags: [ Customers ]
+      tags: [ Sales - Customers ]
       summary: Get a Customer
       operationId: getCustomer
       responses: { "200": { $ref: "#/components/responses/Customer" }, default: { $ref: "#/components/responses/CustomerQuoteError" } }
@@ -91,7 +779,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/CustomerRecordIdPath" }
     post:
-      tags: [ Customers ]
+      tags: [ Sales - Customers ]
       summary: Update or activate/deactivate a Customer using POST
       operationId: updateCustomer
       requestBody:
@@ -106,7 +794,7 @@ paths:
 
   /sales/quotes:
     post:
-      tags: [ Sales Quotes ]
+      tags: [ Sales - Sales Quotes ]
       summary: Create a Draft Quote
       operationId: createQuote
       requestBody:
@@ -131,7 +819,7 @@ paths:
       responses: { "201": { $ref: "#/components/responses/Quote" }, default: { $ref: "#/components/responses/CustomerQuoteError" } }
       x-implementation-status: implemented
     get:
-      tags: [ Sales Quotes ]
+      tags: [ Sales - Sales Quotes ]
       summary: List Sales Quotes
       operationId: listQuotes
       parameters:
@@ -141,7 +829,7 @@ paths:
         - { $ref: "#/components/parameters/DraftSubmittedStatus" }
         - { $ref: "#/components/parameters/FromDate" }
         - { $ref: "#/components/parameters/ToDate" }
-        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/SalesPage" }
         - { $ref: "#/components/parameters/PageSize" }
       responses:
         "200": { $ref: "#/components/responses/QuoteList" }
@@ -152,7 +840,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/QuoteNumber" }
     get:
-      tags: [ Sales Quotes ]
+      tags: [ Sales - Sales Quotes ]
       summary: Get a Quote
       operationId: getQuote
       responses: { "200": { $ref: "#/components/responses/Quote" }, default: { $ref: "#/components/responses/CustomerQuoteError" } }
@@ -162,7 +850,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/QuoteNumber" }
     post:
-      tags: [ Sales Quotes ]
+      tags: [ Sales - Sales Quotes ]
       summary: Update a Draft Quote using POST
       operationId: updateQuote
       requestBody:
@@ -185,7 +873,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/QuoteNumber" }
     post:
-      tags: [ Sales Quotes ]
+      tags: [ Sales - Sales Quotes ]
       summary: Submit a saved Draft Quote
       operationId: submitQuote
       requestBody:
@@ -198,7 +886,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/QuoteNumber" }
     post:
-      tags: [ Sales Quotes ]
+      tags: [ Sales - Sales Quotes ]
       summary: Return an eligible Submitted Quote to Draft
       operationId: moveQuoteToDraft
       requestBody:
@@ -211,7 +899,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/QuoteNumber" }
     post:
-      tags: [ Sales Quotes ]
+      tags: [ Sales - Sales Quotes ]
       summary: Delete an eligible Draft Quote
       operationId: deleteQuote
       requestBody:
@@ -224,7 +912,7 @@ paths:
 
   /sales/orders:
     post:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: Create a Draft Order
       operationId: createOrder
       requestBody:
@@ -233,7 +921,7 @@ paths:
       responses: { "201": { $ref: "#/components/responses/Order" }, default: { $ref: "#/components/responses/Error" } }
       x-implementation-status: implemented
     get:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: List Sales Orders
       operationId: listOrders
       parameters:
@@ -243,7 +931,7 @@ paths:
         - { $ref: "#/components/parameters/DocumentStatus" }
         - { $ref: "#/components/parameters/FromDate" }
         - { $ref: "#/components/parameters/ToDate" }
-        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/SalesPage" }
         - { $ref: "#/components/parameters/PageSize" }
       responses:
         "200": { $ref: "#/components/responses/OrderList" }
@@ -252,7 +940,7 @@ paths:
 
   /sales/orders/eligible-quotes:
     get:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: List eligible Quote sources
       operationId: listOrderQuoteSources
       parameters:
@@ -261,7 +949,7 @@ paths:
         - { $ref: "#/components/parameters/WarehouseId" }
         - { $ref: "#/components/parameters/FromDate" }
         - { $ref: "#/components/parameters/ToDate" }
-        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/SalesPage" }
         - { $ref: "#/components/parameters/PageSize" }
       responses:
         "200": { $ref: "#/components/responses/QuoteList" }
@@ -272,7 +960,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/OrderNumber" }
     get:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: Get an Order
       operationId: getOrder
       responses: { "200": { $ref: "#/components/responses/Order" }, default: { $ref: "#/components/responses/Error" } }
@@ -283,7 +971,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/OrderNumber" }
     post:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: Update a Draft Order
       operationId: updateOrder
       requestBody:
@@ -296,7 +984,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/OrderNumber" }
     post:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: Submit a saved Draft Order
       operationId: submitOrder
       requestBody:
@@ -317,7 +1005,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/OrderNumber" }
     post:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: Return an eligible Submitted Order to Draft
       operationId: moveOrderToDraft
       requestBody:
@@ -337,7 +1025,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/OrderNumber" }
     post:
-      tags: [ Sales Orders ]
+      tags: [ Sales - Sales Orders ]
       summary: Delete an eligible Draft Order
       operationId: deleteOrder
       requestBody:
@@ -360,7 +1048,7 @@ paths:
 
   /sales/invoices:
     post:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: Create a Draft Invoice from a Submitted Sales Order
       operationId: createInvoice
       requestBody:
@@ -373,7 +1061,7 @@ paths:
       responses: { "201": { $ref: "#/components/responses/Invoice" }, default: { $ref: "#/components/responses/Error" } }
       x-implementation-status: integration-pending
     get:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: List Sales Invoices
       operationId: listInvoices
       parameters:
@@ -383,7 +1071,7 @@ paths:
         - { $ref: "#/components/parameters/DraftSubmittedStatus" }
         - { $ref: "#/components/parameters/FromDate" }
         - { $ref: "#/components/parameters/ToDate" }
-        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/SalesPage" }
         - { $ref: "#/components/parameters/PageSize" }
         - { $ref: "#/components/parameters/PaymentStatus" }
       responses:
@@ -395,7 +1083,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/InvoiceNumber" }
     get:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: Get a Invoice
       operationId: getInvoice
       responses: { "200": { $ref: "#/components/responses/Invoice" }, default: { $ref: "#/components/responses/Error" } }
@@ -405,7 +1093,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/InvoiceNumber" }
     post:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: Update a Draft Invoice
       operationId: updateInvoice
       requestBody:
@@ -425,7 +1113,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/InvoiceNumber" }
     post:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: Submit a saved Draft Invoice
       operationId: submitInvoice
       requestBody: { $ref: "#/components/requestBodies/InvoiceAction" }
@@ -436,7 +1124,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/InvoiceNumber" }
     post:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: Return an eligible Submitted Invoice to Draft
       operationId: moveInvoiceToDraft
       requestBody: { $ref: "#/components/requestBodies/InvoiceAction" }
@@ -447,7 +1135,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/InvoiceNumber" }
     post:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: Delete an eligible Draft Invoice
       operationId: deleteInvoice
       requestBody: { $ref: "#/components/requestBodies/InvoiceAction" }
@@ -460,7 +1148,7 @@ paths:
     parameters:
       - { $ref: "#/components/parameters/InvoiceNumber" }
     post:
-      tags: [ Customer Payments ]
+      tags: [ Sales - Customer Payments ]
       summary: Record a partial or full payment
       operationId: recordInvoicePayment
       requestBody:
@@ -471,9 +1159,7 @@ paths:
             examples:
               template:
                 summary: Editable template
-                description: Replace the reference strings, date and amount. Use the latest Submitted Invoice
-                  current_version as expected_version and its actual number in the path. Payment Date must
-                  be on/after Invoice Date and not after the business date. This template is not ready to execute unchanged.
+                description: Replace the reference strings, date and amount. Use the latest Submitted Invoice current_version as expected_version and its actual number in the path. Payment Date must be on/after Invoice Date and not after the business date. This template is not ready to execute unchanged.
                 value:
                   expected_version: 1
                   payment_amount: "0.01"
@@ -481,9 +1167,7 @@ paths:
                   payment_reference: string
               partialPayment:
                 summary: Filled partial-payment example
-                description: For an illustrative Submitted Invoice at version 2 with 20.50 due, this payment
-                  produces version 3, total paid 7.25 and amount due 13.25. Replace the date with a valid
-                  date for your Invoice, use its actual current version, and use a new reference for each new payment.
+                description: For an illustrative Submitted Invoice at version 2 with 20.50 due, this payment produces version 3, total paid 7.25 and amount due 13.25. Replace the date with a valid date for your Invoice, use its actual current version, and use a new reference for each new payment.
                 value:
                   expected_version: 2
                   payment_amount: "7.25"
@@ -492,11 +1176,11 @@ paths:
       responses: { "201": { $ref: "#/components/responses/Payment" }, default: { $ref: "#/components/responses/Error" } }
       x-implementation-status: integration-pending
     get:
-      tags: [ Customer Payments ]
+      tags: [ Sales - Customer Payments ]
       summary: List payment history
       operationId: listInvoicePayments
       parameters:
-        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/SalesPage" }
         - { $ref: "#/components/parameters/PageSize" }
       responses:
         "200": { $ref: "#/components/responses/PaymentHistory" }
@@ -505,7 +1189,7 @@ paths:
 
   /sales/invoices/eligible-orders:
     get:
-      tags: [ Sales Invoices ]
+      tags: [ Sales - Sales Invoices ]
       summary: List eligible Sales Order sources
       operationId: listInvoiceOrderSources
       parameters:
@@ -513,23 +1197,160 @@ paths:
         - { $ref: "#/components/parameters/WarehouseId" }
         - { $ref: "#/components/parameters/FromDate" }
         - { $ref: "#/components/parameters/ToDate" }
-        - { $ref: "#/components/parameters/Page" }
+        - { $ref: "#/components/parameters/SalesPage" }
         - { $ref: "#/components/parameters/PageSize" }
       responses:
         "200": { $ref: "#/components/responses/EligibleOrders" }
         default: { $ref: "#/components/responses/Error" }
       x-implementation-status: integration-pending
+  /logistics/vehicles/{id}/update:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+        - Logistics - Vehicles
+      summary: Update a vehicle
+      description: >
+        An assigned Vehicle cannot be deactivated or have its capacity changed. DRAFT and DISPATCHED Trips are active assignments. A rejected deactivation leaves the Vehicle and all submitted fields unchanged. Vehicles with only DELIVERED or CANCELLED Trip history may be deactivated. The update returns HTTP 409 while an active assignment prevents the requested change.
+      operationId: updateVehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/VehicleCommand'
+                - type: object
+                  properties:
+                    vehicle_code:
+                      type: integer
+                      minimum: 1
+                    registration_number:
+                      type: string
+                      maxLength: 40
+                    capacity:
+                      $ref: '#/components/schemas/PositiveKilograms'
+                    description:
+                      type: [ string, 'null' ]
+                      maxLength: 255
+                    is_active:
+                      type: string
+                      enum: [ 'T', 'F' ]
+      responses:
+        '200':
+          description: Vehicle updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VehicleEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /logistics/vehicles/{id}/delete:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags:
+        - Logistics - Vehicles
+      summary: Delete a never-used vehicle
+      operationId: deleteVehicle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VehicleCommand'
+      responses:
+        '200':
+          description: Vehicle deleted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenericSuccess'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /logistics/trip-lines:
+    get:
+      tags:
+        - Logistics - Trip Lines
+      summary: List saved company trip lines
+      operationId: listPlanningTripLines
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+        - name: trip_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        '200':
+          description: Shared envelope with enriched trip-line items, page and page_size
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningTripLineListEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /logistics/trip-lines/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: >
+          Positive integer TripLine ID within the supported integer range. Syntactically invalid IDs return 400; a valid ID with no matching TripLine returns 404.
+        schema:
+          type: integer
+          minimum: 1
+    get:
+      tags:
+        - Logistics - Trip Lines
+      summary: Get a saved company trip line
+      operationId: getPlanningTripLine
+      responses:
+        '200':
+          description: Trip line details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlanningTripLineEnvelope'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
 
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
+      bearerFormat: JWT
       description: Paste only result.access_token from login. Swagger adds the Bearer prefix.
+
   parameters:
-    QuoteNumberFilter: { name: quote_number, in: query, schema: { type: string, minLength: 1, maxLength: 20, pattern: '^[A-Za-z0-9_-]+$' } }
-    OrderNumberFilter: { name: order_number, in: query, schema: { type: string, minLength: 1, maxLength: 20, pattern: '^[A-Za-z0-9_-]+$' } }
-    InvoiceNumberFilter: { name: invoice_number, in: query, schema: { type: string, minLength: 1, maxLength: 20, pattern: '^[A-Za-z0-9_-]+$' } }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
+    SalesPage: { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 } }
     CustomerCode: { name: customer_code, in: query, schema: { $ref: "#/components/schemas/CustomerCode" } }
     WarehouseId: { name: warehouse_id, in: query, schema: { type: string, minLength: 1, maxLength: 20 } }
     DocumentStatus:
@@ -538,23 +1359,14 @@ components:
       schema: { type: string, enum: [ Draft, Submitted, In Progress, Closed ] }
     FromDate: { name: from_date, in: query, schema: { type: string, format: date } }
     ToDate: { name: to_date, in: query, schema: { type: string, format: date } }
-    Page: { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000000, default: 1 } }
-    PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 25 } }
     InvoiceNumber:
       name: invoice_number
       in: path
       required: true
-      description: Saved Invoice Number returned by create/list/get Invoice, for example SI-000000000000003.
-        Enter your actual Invoice Number here; it is part of the URL, not a request-body field.
+      description: Saved Invoice Number returned by create/list/get Invoice, for example SI-000000000000003. Enter your actual Invoice Number here; it is part of the URL, not a request-body field.
       schema: { $ref: "#/components/schemas/SalesDocumentNumber" }
     DraftSubmittedStatus: { name: status, in: query, schema: { type: string, enum: [ Draft, Submitted ] } }
-    Search:
-      {
-        name: search,
-        in: query,
-        description: Search Customer Code or Customer Name.,
-        schema: { type: string, maxLength: 100 }
-      }
+    Search: { name: search, in: query, description: Search Customer Code or Customer Name., schema: { type: string, maxLength: 100 } }
     CustomerActive:
       name: is_active
       in: query
@@ -583,6 +1395,10 @@ components:
       in: path
       required: true
       schema: { $ref: "#/components/schemas/SalesDocumentNumber" }
+    QuoteNumberFilter: { name: quote_number, in: query, schema: { type: string, minLength: 1, maxLength: 20, pattern: '^[A-Za-z0-9_-]+$' } }
+    OrderNumberFilter: { name: order_number, in: query, schema: { type: string, minLength: 1, maxLength: 20, pattern: '^[A-Za-z0-9_-]+$' } }
+    InvoiceNumberFilter: { name: invoice_number, in: query, schema: { type: string, minLength: 1, maxLength: 20, pattern: '^[A-Za-z0-9_-]+$' } }
+
   requestBodies:
     InvoiceAction:
       required: true
@@ -593,236 +1409,414 @@ components:
     SalesDocumentAction:
       required: true
       content: { application/json: { schema: { $ref: "#/components/schemas/SalesDocumentActionRequest" } } }
-  responses:
-    Error:
-      description: |-
-        400 validation; 401 unauthenticated; 403 forbidden; 404 not found; 409 state/source/revision conflict; 415 JSON required; 500 server error; 503 dependency unavailable.
-        Exact business validation messages:
-        - Missing required field: Enter {Field label}.
-        - Overlength: {Field label} must be {limit} characters or fewer.
-        - Customer Code cannot be changed after creation.
-        - Customer Code may contain only letters, numbers and hyphens.
-        - Enter a valid Email Address.
-        - Enter a valid Phone Number.
-        - Enter Country.
-        - Country must be 80 characters or fewer.
-        - Select a valid Is Active value (T or F).
-        - Select valid Payment Terms.
-        - Amount Customer Owes Us is calculated and cannot be edited.
-        - Customer Code already exists. Enter a unique code.
-        - This document has changed. Refresh and try again.
-        - This action reference belongs to a different request.
-        - Enter {Field label}. / {Field label} must be {limit} characters or fewer.
-        - Add at least one item line.
-        - Select a valid {Field label} available to your company.
-        - Selected {Customer / Item / Warehouse} is inactive. Select an active record.
-        - Enter a valid {Date label} in YYYY-MM-DD format.
-        - {Date label} must be on or after {Earlier date label}.
-        - From Date must be on or before To Date.
-        - Line {n}: Select a valid line belonging to this document.
-        - Line {n}: Duplicate line identifier.
-        - Line {n}: Select an active Item available to your company.
-        - Line {n}: Enter Description. / Line {n}: Description must be 200 characters or fewer.
-        - Line {n}: Enter a positive whole Quantity with up to 9 digits.
-        - Line {n}: Enter Unit Price of 0 or more, with up to 10 whole digits and 2 decimal places.
-        - Line {n}: Warehouse must match the document Warehouse.
-        - Line {n}: Line Amount is calculated and cannot be edited.
-        - Document Total is calculated and cannot be edited.
-        - {Line Amount / Document Total} exceeds the allowed numeric limit.
-        - Use the available action to change Document Status.
-        - Only Draft documents can be edited.
-        - Only a saved Draft can be submitted.
-        - Only Submitted documents can move to Draft.
-        - Cannot move to Draft: this document is used as a source by {Document number}.
-        - Only Draft documents with no downstream documents can be deleted.
-        - Selected source is no longer available. Refresh and select another eligible source.
-        - Cannot move to Draft: a payment has been recorded for this Invoice.
-        - Enter Payment Amount. / Enter a valid Payment Amount.
-        - Payment Amount must be greater than 0.
-        - Payment Amount can have at most 2 decimal places.
-        - Payment Amount exceeds the allowed numeric limit.
-        - Payment Amount cannot exceed Amount Due ({current amount due}).
-        - Payment Reference must be 50 characters or fewer.
-        - Enter Payment Date.
-        - Enter a valid Payment Date in YYYY-MM-DD format.
-        - Payment Date must be on or after Invoice Date.
-        - Payment Date cannot be in the future.
-        - Submit the Invoice before recording a payment.
-        - This Invoice is fully paid. No further payment can be recorded.
-        - Amount Due has changed to {current amount due}. Review the amount and try again.
-        - {Field label} must match the source document.
-        - Source-linked lines cannot be added, changed or removed.
-        - {Date label} cannot be in the future.
-        - You do not have permission to perform this action.
-        - Invoice Total must be greater than 0.
-        - In Progress and Closed are updated by Logistics and cannot be changed manually.
-        - Cannot move to Draft: this Order is assigned to a Logistics Trip.
-        - Cannot move to Draft: Order is In Progress or Closed.
-        - Invoice must retain its automatically linked Submitted, In Progress or Closed Order.
-        - Selected Order is already used by another Invoice.
-      headers: { WWW-Authenticate: { description: Present for HTTP 401., schema: { type: string } } }
-      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
-    Customer:
-      description: Saved Customer with generated numeric id, immutable customer_code and calculated balance. No
-        Customer revision is currently defined.
-      content: { application/json: { schema: { $ref: "#/components/schemas/CustomerResponse" } } }
-    CustomerList:
-      description: Paged records.
-      content: { application/json: { schema: { $ref: "#/components/schemas/CustomerListResponse" } } }
-    Quote:
-      description: Saved record, calculated values, permitted actions and revision.
-      content: { application/json: { schema: { $ref: "#/components/schemas/QuoteResponse" } } }
-    QuoteList:
-      description: Paged records.
-      content: { application/json: { schema: { $ref: "#/components/schemas/QuoteListResponse" } } }
-    QuoteDeleted:
-      description: Draft deleted; number never reused.
-      content: { application/json: { schema: { $ref: "#/components/schemas/QuoteDeleteResponse" } } }
-    Order:
-      description: Saved record, calculated values, permitted actions and revision.
-      content: { application/json: { schema: { $ref: "#/components/schemas/OrderResponse" } } }
-    OrderList:
-      description: Paged records.
-      content: { application/json: { schema: { $ref: "#/components/schemas/OrderListResponse" } } }
-    OrderDeleted:
-      description: Draft deleted; number never reused.
-      content: { application/json: { schema: { $ref: "#/components/schemas/OrderDeleteResponse" } } }
-    Invoice:
-      description: Saved record, calculated values, permitted actions and revision.
-      content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
-    InvoiceList:
-      description: Paged records.
-      content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceListResponse" } } }
-    InvoiceDeleted:
-      description: Draft deleted; number never reused.
-      content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceDeleteResponse" } } }
-    Identity:
-      description: Authenticated identity.
-      content: { application/json: { schema: { $ref: "#/components/schemas/IdentityResponse" } } }
-    Payment:
-      description: Payment recorded once; updated Invoice snapshot.
-      content: { application/json: { schema: { $ref: "#/components/schemas/PaymentCreateResponse" } } }
-    PaymentHistory:
-      description: Immutable payment history.
-      content: { application/json: { schema: { $ref: "#/components/schemas/PaymentHistoryResponse" } } }
-    Documents:
-      description: Paged document summaries.
-      content: { application/json: { schema: { $ref: "#/components/schemas/DocumentListResponse" } } }
-    CustomerChoices:
-      description: Same-company Customer choices with is_active T, numeric id and Customer Code.
-      content: { application/json: { schema: { $ref: "#/components/schemas/CustomerChoiceListResponse" } } }
-    ItemChoices:
-      description: Active same-company choices.
-      content: { application/json: { schema: { $ref: "#/components/schemas/ItemChoiceListResponse" } } }
-    WarehouseChoices:
-      description: Active same-company choices.
-      content: { application/json: { schema: { $ref: "#/components/schemas/WarehouseChoiceListResponse" } } }
-    EligibleOrders:
-      description: Submitted Sales Orders without an existing Invoice, scoped to the current company.
-      content: { application/json: { schema: { $ref: "#/components/schemas/EligibleOrderListResponse" } } }
-    InventoryConflict:
-      description: |-
-        No Order status or partial reservation change.
-        - Item {Item Code}: requested {requested}; available {available}. Update Quantity and try again.
-        - Inventory availability changed. Review the available quantities and try again.
-      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
-    InventoryUnavailable:
-      description: |-
-        No successful action while Inventory availability, reservation or release cannot be confirmed.
-        - Unable to check Inventory availability. Please try again.
-        - Unable to reserve Inventory for this Order. Please try again.
-        Release failures or unknown outcomes must identify the Inventory dependency; reconcile before retrying a different request.
-      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
-    CustomerQuoteError:
-      description: |-
-        400 validation; 401 unauthenticated; 403 forbidden; 404 not found; 409 state/source/revision conflict; 415 JSON required; 500 server error; 503 dependency unavailable.
-        Exact business validation messages:
-        - Missing required field: Enter {Field label}.
-        - Overlength: {Field label} must be {limit} characters or fewer.
-        - Customer Code cannot be changed after creation.
-        - Customer Code may contain only letters, numbers and hyphens.
-        - Enter a valid Email Address.
-        - Enter a valid Phone Number.
-        - Enter Country.
-        - Country must be 80 characters or fewer.
-        - Select a valid Is Active value (T or F).
-        - Select valid Payment Terms.
-        - Amount Customer Owes Us is calculated and cannot be edited.
-        - Customer Code already exists. Enter a unique code.
-        - This document has changed. Refresh and try again.
-        - This action reference belongs to a different request.
-        - Enter {Field label}. / {Field label} must be {limit} characters or fewer.
-        - Add at least one item line.
-        - Select a valid {Field label} available to your company.
-        - Selected {Customer / Item / Warehouse} is inactive. Select an active record.
-        - Enter a valid {Date label} in YYYY-MM-DD format.
-        - {Date label} must be on or after {Earlier date label}.
-        - From Date must be on or before To Date.
-        - Line {n}: Select a valid line belonging to this document.
-        - Line {n}: Duplicate line identifier.
-        - Line {n}: Select an active Item available to your company.
-        - Line {n}: Enter Description. / Line {n}: Description must be 200 characters or fewer.
-        - Line {n}: Enter a positive whole Quantity with up to 9 digits.
-        - Line {n}: Enter Unit Price of 0 or more, with up to 10 whole digits and 2 decimal places.
-        - Line {n}: Warehouse must match the document Warehouse.
-        - Line {n}: Line Amount is calculated and cannot be edited.
-        - Document Total is calculated and cannot be edited.
-        - {Line Amount / Document Total} exceeds the allowed numeric limit.
-        - Use the available action to change Document Status.
-        - Only Draft documents can be edited.
-        - Only a saved Draft can be submitted.
-        - Only Submitted documents can move to Draft.
-        - Cannot move to Draft: this document is used as a source by {Document number}.
-        - Only Draft documents with no downstream documents can be deleted.
-        - Selected source is no longer available. Refresh and select another source, or leave Source blank.
-        - Cannot move to Draft: a payment has been recorded for this Invoice.
-        - Enter Payment Amount. / Enter a valid Payment Amount.
-        - Payment Amount must be greater than 0.
-        - Payment Amount can have at most 2 decimal places.
-        - Payment Amount exceeds the allowed numeric limit.
-        - Payment Amount cannot exceed Amount Due ({current amount due}).
-        - Payment Reference must be 50 characters or fewer.
-        - Enter Payment Date.
-        - Enter a valid Payment Date in YYYY-MM-DD format.
-        - Payment Date must be on or after Invoice Date.
-        - Payment Date cannot be in the future.
-        - Submit the Invoice before recording a payment.
-        - This Invoice is fully paid. No further payment can be recorded.
-        - Amount Due has changed to {current amount due}. Review the amount and try again.
-        - {Field label} must match the source document.
-        - Source-linked lines cannot be added, changed or removed.
-        - {Date label} cannot be in the future.
-        - You do not have permission to perform this action.
-        - Invoice Total must be greater than 0.
-        - In Progress and Closed are updated by Logistics and cannot be changed manually.
-        - Cannot move to Draft: this Order is assigned to a Logistics Trip.
-        - Cannot move to Draft: Order is In Progress or Closed.
-        - Select a Submitted, In Progress or Closed Order, or leave Source blank for a standalone Invoice.
-        - Selected Order is already used by another Invoice.
-      headers: { WWW-Authenticate: { description: Present for HTTP 401., schema: { type: string } } }
-      content: { application/json: { schema: { $ref: "#/components/schemas/ErrorResponse" } } }
+
   schemas:
-    SuccessEnvelope:
+    VehicleCommand:
+      type: object
+      description: Optional vehicle request metadata; action_reference may be omitted.
+      properties:
+        action_reference:
+          $ref: '#/components/schemas/ActionReference'
+
+    Command:
+      type: object
+      required: [ action_reference ]
+      properties:
+        action_reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '^[A-Za-z0-9_-]+$'
+          example: action-001
+
+    VersionedCommand:
       allOf:
-        - { $ref: "#/components/schemas/ApiSuccess" }
-        - properties: { operation_id: { type: "null" }, current_version: { type: "null" }, result: { type: object } }
+        - $ref: '#/components/schemas/Command'
+        - type: object
+          required: [ expected_version ]
+          properties:
+            expected_version:
+              type: integer
+              minimum: 1
+              example: 1
+
+    Kilograms:
+      type: string
+      description: Decimal kilogram value represented as a string.
+      pattern: '^[0-9]+(\.[0-9]{1,3})?$'
+      example: '30.000'
+
+    PositiveKilograms:
+      type: string
+      description: Positive decimal kilogram value with at most nine integer digits and three fractional digits.
+      pattern: '^(?=.*[1-9])[0-9]{1,9}(\.[0-9]{1,3})?$'
+      example: '30.000'
+
+    LoginResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        operation_id:
+          type: [ string, 'null' ]
+        current_version:
+          type: [ integer, 'null' ]
+        result:
+          type: object
+          properties:
+            access_token:
+              type: string
+            token_type:
+              type: string
+              example: Bearer
+            expires_in:
+              type: integer
+              example: 3600
+            expires_at:
+              type: string
+              format: date-time
+            must_change_password:
+              type: boolean
+        error:
+          type: [ object, 'null' ]
+
+    GenericSuccess:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        operation_id:
+          type: [ string, 'null' ]
+        current_version:
+          type: [ integer, 'null' ]
+        result: {}
+        error:
+          type: [ object, 'null' ]
+
+    VehicleCapacity:
+      type: string
+      pattern: '^(?=.*[1-9])[0-9]{1,9}(?:\.[0-9]{1,3})?$'
+      example: '30.000'
+
+    Vehicle:
+      type: object
+      required: [ id, vehicle_code, registration_number, capacity, is_active ]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        vehicle_code:
+          type: integer
+          minimum: 1
+        registration_number:
+          type: string
+          maxLength: 40
+        description:
+          type: [ string, 'null' ]
+          maxLength: 255
+        capacity:
+          type: number
+          minimum: 0.001
+          maximum: 999999999.999
+          multipleOf: 0.001
+          description: Capacity in kilograms; returned from the Vehicle service as a JSON number.
+        is_active:
+          type: string
+          enum: [ 'T', 'F' ]
+        assignment_status:
+          type: string
+          enum: [ AVAILABLE, ASSIGNED ]
+
+    Driver:
+      type: object
+      required: [ id, driver_code, first_name, last_name, licence_number, licence_expiry, isactive, assignment_status ]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        driver_code:
+          type: string
+          maxLength: 30
+        user_id:
+          type: [ integer, 'null' ]
+          minimum: 1
+        first_name:
+          type: string
+          maxLength: 100
+        last_name:
+          type: string
+          maxLength: 100
+        phone:
+          type: [ string, 'null' ]
+          maxLength: 30
+        licence_number:
+          type: string
+          maxLength: 50
+        licence_expiry:
+          type: string
+          format: date
+        isactive:
+          type: string
+          enum: [ 'T', 'F' ]
+          description: Administrative state, independent of Trip assignment; F to T reactivation is supported.
+
+        assignment_status:
+          type: string
+          enum: [ AVAILABLE, ASSIGNED ]
+          readOnly: true
+          description: ASSIGNED for a same-company Draft (D) or Dispatched (S) Trip; otherwise AVAILABLE. Never submit this field in a Driver update.
+
+    DriverUser:
+      type: object
+      required: [ id, foundation_user_id, username, display_name ]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          description: Numeric ME_USERS.ID accepted by the Driver USER_ID foreign key.
+        foundation_user_id:
+          type: string
+          description: Foundation identity for display/search; never used as the Driver foreign key.
+        username:
+          type: string
+        display_name:
+          type: [ string, 'null' ]
+
+    Trip:
+      type: object
+      required: [ id, trip_code, vehicle_id, driver_id, planned_departure_at, status, sales_order_id, assigned_at, assigned_by, cancelled_at, cancelled_by, cancellation_reason, dispatched_at, dispatched_by, delivered_at, delivered_by, planned_load_kg, capacity_kg, remaining_capacity_kg ]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        trip_code:
+          type: integer
+          minimum: 1
+        vehicle_id:
+          type: integer
+          minimum: 1
+        driver_id:
+          type: integer
+          minimum: 1
+        planned_departure_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [ DRAFT, DISPATCHED, DELIVERED, CANCELLED ]
+        sales_order_id:
+          type: integer
+          minimum: 1
+        assigned_at:
+          type: [ string, 'null' ]
+          format: date-time
+        assigned_by:
+          type: [ integer, 'null' ]
+          description: Numeric ME_USERS.ID.
+        cancelled_at:
+          type: [ string, 'null' ]
+          format: date-time
+        cancelled_by:
+          type: [ integer, 'null' ]
+        cancellation_reason:
+          type: [ string, 'null' ]
+          maxLength: 500
+        dispatched_at:
+          type: [ string, 'null' ]
+          format: date-time
+        dispatched_by:
+          type: [ integer, 'null' ]
+        delivered_at:
+          type: [ string, 'null' ]
+          format: date-time
+        delivered_by:
+          type: [ integer, 'null' ]
+        planned_load_kg:
+          type: number
+          description: SUM(ME_LOG_TRIP_LINES.LINE_LOAD) in kilograms.
+        capacity_kg:
+          type: number
+        remaining_capacity_kg:
+          type: number
+
+    EligibleTripSalesOrder:
+      type: object
+      required: [ order_id, order_number, status, customer_code ]
+      properties:
+        order_id:
+          type: string
+          pattern: '^[1-9][0-9]{0,14}$'
+        order_number:
+          type: string
+          maxLength: 20
+        status:
+          type: string
+          const: Submitted
+        customer_code:
+          type: string
+
+    VehicleEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              $ref: '#/components/schemas/Vehicle'
+
+    VehicleDeleteEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              type: object
+              required: [ id, deleted, deactivated ]
+              properties:
+                id: { type: integer, minimum: 1 }
+                deleted: { type: boolean }
+                deactivated: { type: boolean }
+
+    DriverEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              $ref: '#/components/schemas/Driver'
+
+    TripEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              $ref: '#/components/schemas/Trip'
+
+    VehicleListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              type: object
+              required: [ items, page, page_size ]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Vehicle'
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+
+    DriverListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              type: object
+              required: [ items, page, page_size ]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Driver'
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+
+    DriverUserListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              type: object
+              required: [ items, page, page_size ]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/DriverUser'
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+
+    TripListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              type: object
+              required: [ items, page, page_size ]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/Trip'
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+
+    EligibleTripSalesOrderListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              type: object
+              required: [ items, page, page_size ]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/EligibleTripSalesOrder'
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+
     IdentityResponse:
       allOf:
         - { $ref: "#/components/schemas/SuccessEnvelope" }
         - { type: object, properties: { result: { $ref: "#/components/schemas/Identity" } } }
-    Identity:
-      type: object
-      required: [ id, username, company_id, company_name, roles, is_admin, must_change_password, permissions ]
-      properties:
-        id: { type: string }
-        username: { type: string }
-        company_id: { type: integer }
-        company_name: { type: string }
-        roles: { type: array, items: { type: string } }
-        is_admin: { type: boolean }
-        must_change_password: { type: boolean }
-        permissions: { type: array, items: { type: string } }
+
     ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        operation_id:
+          type: [ string, 'null' ]
+        current_version:
+          type: [ integer, 'null' ]
+        result:
+          type: [ object, 'null' ]
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+            field_errors:
+              type: object
+              additionalProperties:
+                type: string
+            correlation_id:
+              type: string
+
+    SalesErrorResponse:
       type: object
       required: [ success, operation_id, current_version, result, error ]
       properties:
@@ -870,8 +1864,7 @@ components:
           minLength: 1
           maxLength: 1
           enum: [ "T", "F" ]
-          description: T means active; F means inactive. Stored as IS_ACTIVE. Use an empty string to clear optional text
-            fields, not this flag.
+          description: T means active; F means inactive. Stored as IS_ACTIVE. Use an empty string to clear optional text fields, not this flag.
     ActionReference: { type: string, minLength: 1, maxLength: 100, pattern: "^[A-Za-z0-9_-]+$" }
     CustomerCreateRequest:
       type: object
@@ -907,15 +1900,10 @@ components:
         - { required: [ notes ] }
         - { required: [ is_active ] }
       unevaluatedProperties: false
-      description: Omitted fields retain values; empty string clears optional text. Supply at least one editable
-        field. Generated id, Customer Code and calculated balance cannot be changed. is_active
-        deactivates/reactivates. Customer updates use no revision token; the last committed change to each
-        supplied field wins.
+      description: Omitted fields retain values; empty string clears optional text. Supply at least one editable field. Generated id, Customer Code and calculated balance cannot be changed. is_active deactivates/reactivates. Customer updates use no revision token; the last committed change to each supplied field wins.
     Customer:
       type: object
-      description: Customer stored in ME_OE_CUSTOMERS after migration 004. API id maps to RECORD#; company context
-        maps to CNY#. Optional null database text is returned as an empty string. The read-only balance maps to
-        AMOUNT_CUSTOMER_OWES_US.
+      description: Customer stored in ME_OE_CUSTOMERS after migration 004. API id maps to RECORD#; company context maps to CNY#. Optional null database text is returned as an empty string. The read-only balance maps to AMOUNT_CUSTOMER_OWES_US.
       x-database-table: ME_OE_CUSTOMERS
       x-database-schema:
         $ref: "#/components/schemas/DatabaseCustomerRow"
@@ -1021,27 +2009,8 @@ components:
               readOnly: true
               pattern: "^[0-9]{1,16}\\.[0-9]{2}$"
               default: "0.00"
-              description: Read-only balance stored as AMOUNT_CUSTOMER_OWES_US NUMBER(18,2), returned as an exact
-                decimal string. Invoice and Payment services must maintain it transactionally; Customer metadata requests cannot change it.
-      required:
-        [
-          id,
-          customer_code,
-          customer_name,
-          is_active,
-          contact_name,
-          email_address,
-          phone_number,
-          billing_address_line_1,
-          billing_address_line_2,
-          city,
-          state_province,
-          postal_code,
-          country,
-          payment_terms,
-          notes,
-          amount_customer_owes_us
-        ]
+              description: Read-only balance stored as AMOUNT_CUSTOMER_OWES_US NUMBER(18,2), returned as an exact decimal string. Invoice and Payment services must maintain it transactionally; Customer metadata requests cannot change it.
+      required: [ id, customer_code, customer_name, is_active, contact_name, email_address, phone_number, billing_address_line_1, billing_address_line_2, city, state_province, postal_code, country, payment_terms, notes, amount_customer_owes_us ]
     CustomerResponse:
       allOf:
         - { $ref: "#/components/schemas/ApiSuccess" }
@@ -1057,8 +2026,7 @@ components:
     SalesQuantity:
       type: string
       pattern: ^(?=[0-9]*[1-9])[0-9]{1,9}$
-      description: Positive whole-number quantity, with at most 9 digits; send as a decimal string without a
-        fractional part.
+      description: Positive whole-number quantity, with at most 9 digits; send as a decimal string without a fractional part.
     SalesUnitPrice: { type: string, pattern: "^[0-9]{1,10}(?:\\.[0-9]{1,2})?$" }
     SalesAmount: { type: string, pattern: "^[0-9]{1,16}\\.[0-9]{2}$", readOnly: true }
     SalesLineInput:
@@ -1069,8 +2037,7 @@ components:
           type: string
           minLength: 1
           maxLength: 40
-          description: "Existing line: retain its ID. New line: omit. Remove a line by omitting it from the complete
-            collection."
+          description: "Existing line: retain its ID. New line: omit. Remove a line by omitting it from the complete collection."
         product_id: { type: string, pattern: "^[1-9][0-9]{0,9}$" }
         quantity: { $ref: "#/components/schemas/SalesQuantity" }
         unit_price: { $ref: "#/components/schemas/SalesUnitPrice" }
@@ -1181,17 +2148,7 @@ components:
               uniqueItems: true
               items: { type: string, enum: [ edit, submit, move_to_draft, delete ] }
               readOnly: true
-      required:
-        [
-          customer_code,
-          warehouse_id,
-          quote_date,
-          valid_until,
-          requested_delivery_date,
-          shipping_address,
-          payment_terms,
-          notes
-        ]
+      required: [ customer_code, warehouse_id, quote_date, valid_until, requested_delivery_date, shipping_address, payment_terms, notes ]
     Quote:
       x-database-table: ME_OE_DOCUMENTS
       x-database-schema:
@@ -1255,22 +2212,18 @@ components:
       x-database-table: ME_OE_SOURCE_LINKS
       x-database-schema:
         $ref: "#/components/schemas/DatabaseSalesSourceLinkRow"
-      x-database-mapping: Resolve the same-company source DOCUMENT_NUMBER to SOURCE_DOCUMENT_RECORD#;
-        TARGET_DOCUMENT_RECORD# identifies the current target. No link row represents a standalone document. Unique
-        source and target constraints enforce one-to-one links.
+      x-database-mapping: Resolve the same-company source DOCUMENT_NUMBER to SOURCE_DOCUMENT_RECORD#; TARGET_DOCUMENT_RECORD# identifies the current target. No link row represents a standalone document. Unique source and target constraints enforce one-to-one links.
       anyOf:
         - { $ref: "#/components/schemas/SalesDocumentNumber" }
         - { type: "null" }
       default: null
-      description: "Legacy nullable storage representation. Current Order and Invoice fields require non-null
-        sources and prohibit clearing or replacing them. Revalidate on save and submit."
+      description: "Legacy nullable storage representation. Current Order and Invoice fields require non-null sources and prohibit clearing or replacing them. Revalidate on save and submit."
     SalesSourceLineInput:
       type: object
       allOf:
         - { $ref: "#/components/schemas/SalesLineInput" }
         - { type: object, properties: { source_line_id: { type: string, minLength: 1, maxLength: 40 } } }
-      description: Linked lines must match all source lines once, in source order; additions, changes and removals
-        are forbidden.
+      description: Linked lines must match all source lines once, in source order; additions, changes and removals are forbidden.
     SalesSourceLine:
       x-database-field-mapping:
         source_line_id: SOURCE_LINE_RECORD# serialized as a decimal string, or null
@@ -1295,8 +2248,7 @@ components:
         requested_delivery_date:
           type: [ string, "null" ]
           format: date
-          description: On create, copy the source Quote requested date only if it is on or after Order Date;
-            otherwise leave unset (null). An explicitly supplied non-null date must be on or after Order Date.
+          description: On create, copy the source Quote requested date only if it is on or after Order Date; otherwise leave unset (null). An explicitly supplied non-null date must be on or after Order Date.
         customer_po_number: { type: string, maxLength: 30 }
         shipping_address: { $ref: "#/components/schemas/QuoteFields/properties/shipping_address" }
         payment_terms: { $ref: "#/components/schemas/CustomerDetails/properties/payment_terms" }
@@ -1331,12 +2283,7 @@ components:
       allOf:
         - { $ref: "#/components/schemas/OrderFields" }
       required: [ expected_version ]
-      description: Draft only. Quote source, Customer, Warehouse, shipping address and payment terms remain locked.
-        Omitted header fields and omitted lines are preserved. When lines is supplied, it is the complete intended
-        Order line set in display order; keep line_id to edit/reorder a saved line, omit line_id to add a line,
-        and omit a saved line from the collection to remove it. Product, description, quantity and price are
-        editable independently of the unchanged Quote. At least one line is required. Totals are calculated
-        server-side and the parent version increments once. Use the latest GET response for saved line IDs/version.
+      description: Draft only. Quote source, Customer, Warehouse, shipping address and payment terms remain locked. Omitted header fields and omitted lines are preserved. When lines is supplied, it is the complete intended Order line set in display order; keep line_id to edit/reorder a saved line, omit line_id to add a line, and omit a saved line from the collection to remove it. Product, description, quantity and price are editable independently of the unchanged Quote. At least one line is required. Totals are calculated server-side and the parent version increments once. Use the latest GET response for saved line IDs/version.
       properties:
         action_reference: { $ref: "#/components/schemas/ActionReference" }
         expected_version: { type: integer, minimum: 1, maximum: 9999999999 }
@@ -1357,15 +2304,12 @@ components:
         source_line_id:
           type: [ string, "null" ]
           pattern: "^[1-9][0-9]{0,14}$"
-          description: Optional unchanged origin echo for an existing line. Server-managed; cannot be reassigned.
-            New lines have null origin. Replacing a Product clears its Quote-line origin; other edits retain it.
+          description: Optional unchanged origin echo for an existing line. Server-managed; cannot be reassigned. New lines have null origin. Replacing a Product clears its Quote-line origin; other edits retain it.
         product_id: { type: string, pattern: "^[1-9][0-9]{0,9}$" }
         description: { type: string, maxLength: 200 }
         quantity: { $ref: "#/components/schemas/SalesQuantity" }
         unit_price: { $ref: "#/components/schemas/SalesUnitPrice" }
-      description: Editable Draft Order line. Lines may differ from the source Quote; prices and quantities
-        use exact decimal strings. Product existence/company is enforced by the database reference; active
-        Product/Warehouse validation and all stock reservations are performed by Inventory on Submit.
+      description: Editable Draft Order line. Lines may differ from the source Quote; prices and quantities use exact decimal strings. Product existence/company is enforced by the database reference; active Product/Warehouse validation and all stock reservations are performed by Inventory on Submit.
     OrderSummary:
       type: object
       allOf:
@@ -1401,11 +2345,7 @@ components:
                   - move_to_draft
                   - delete
               readOnly: true
-              description: Requires the corresponding registered Sales permission and current business eligibility. Draft
-                may allow edit, submit and delete. Submitted may allow move_to_draft only with no valid Trip
-                assignment and an eligible linked Draft Invoice (or no Invoice on an older Order); the action
-                deletes that Draft Invoice and releases all reservations atomically.
-                In Progress and Closed are read-only to Sales users.
+              description: Requires the corresponding registered Sales permission and current business eligibility. Draft may allow edit, submit and delete. Submitted may allow move_to_draft only with no valid Trip assignment and an eligible linked Draft Invoice (or no Invoice on an older Order); the action deletes that Draft Invoice and releases all reservations atomically. In Progress and Closed are read-only to Sales users.
           required:
             - order_number
             - status
@@ -1546,8 +2486,7 @@ components:
           type: string
           minLength: 1
           maxLength: 40
-          description: "Existing line: retain its ID. New line: omit. Remove a line by omitting it from the complete
-            collection."
+          description: "Existing line: retain its ID. New line: omit. Remove a line by omitting it from the complete collection."
         product_id: { type: string, pattern: "^[1-9][0-9]{0,9}$", description: "Inventory product ID as a numeric string, scoped to the signed-in company and selected warehouse." }
         quantity: { $ref: "#/components/schemas/SalesQuantity" }
         unit_price: { $ref: "#/components/schemas/SalesUnitPrice" }
@@ -1575,9 +2514,7 @@ components:
         - { $ref: "#/components/schemas/SalesDocumentNumber" }
         - { type: "null" }
       default: null
-      description: "Optional: Submitted Quote for Order; Submitted / In Progress / Closed Order for Invoice.
-        Omit/null on create for standalone; omit on update to retain, null to clear. Revalidate on save and
-        submit."
+      description: "Optional: Submitted Quote for Order; Submitted / In Progress / Closed Order for Invoice. Omit/null on create for standalone; omit on update to retain, null to clear. Revalidate on save and submit."
     InvoiceCreateDocumentLines:
       type: object
       properties:
@@ -1613,13 +2550,11 @@ components:
         due_date:
           type: string
           format: date
-          description: Default Invoice Date + 0/15/30 days from terms; on/after Invoice Date. Rederive after date/terms
-            changes unless explicitly supplied.
+          description: Default Invoice Date + 0/15/30 days from terms; on/after Invoice Date. Rederive after date/terms changes unless explicitly supplied.
         notes: { $ref: "#/components/schemas/QuoteFields/properties/notes" }
         source_order_number:
           $ref: "#/components/schemas/SalesDocumentNumber"
-          description: Immutable same-company Sales Order source. Creation requires Submitted; existing linked
-            Orders may progress to In Progress or Closed. The source cannot be cleared or replaced.
+          description: Immutable same-company Sales Order source. Creation requires Submitted; existing linked Orders may progress to In Progress or Closed. The source cannot be cleared or replaced.
     InvoiceCreateRequest:
       type: object
       properties:
@@ -1642,9 +2577,7 @@ components:
       additionalProperties: false
     InvoiceActionRequest:
       type: object
-      description: Use the latest Invoice current_version as expected_version. action_reference is optional;
-        omit it for normal actions or supply it to replay identical retries. Without a reference, a repeated
-        action is checked against the current version and state rather than replaying a previous success.
+      description: Use the latest Invoice current_version as expected_version. action_reference is optional; omit it for normal actions or supply it to replay identical retries. Without a reference, a repeated action is checked against the current version and state rather than replaying a previous success.
       properties:
         expected_version: { $ref: "#/components/schemas/SalesDocumentActionRequest/properties/expected_version" }
         action_reference: { $ref: "#/components/schemas/ActionReference" }
@@ -1709,17 +2642,7 @@ components:
           then: { properties: { available_actions: { items: { not: { const: move_to_draft } } } } }
         - if: { required: [ payment_status ], properties: { payment_status: { const: Paid } } }
           then: { properties: { available_actions: { maxItems: 0 } } }
-      required:
-        [
-          source_order_number,
-          customer_code,
-          warehouse_id,
-          invoice_date,
-          due_date,
-          payment_terms,
-          notes,
-          shipping_address
-        ]
+      required: [ source_order_number, customer_code, warehouse_id, invoice_date, due_date, payment_terms, notes, shipping_address ]
     Invoice:
       type: object
       allOf:
@@ -1775,16 +2698,7 @@ components:
         payment_status: { type: string, enum: [ Partially Paid, Paid ], readOnly: true, description: Invoice payment status immediately after this receipt. }
         created_by: { type: string, maxLength: 40, readOnly: true, minLength: 1 }
         created_at: { type: string, format: date-time, readOnly: true }
-      required:
-        [
-          payment_number,
-          invoice_number,
-          payment_amount,
-          payment_date,
-          payment_reference,
-          created_by,
-          created_at
-        ]
+      required: [ payment_number, invoice_number, payment_amount, payment_date, payment_reference, created_by, created_at ]
     PaymentInvoiceSnapshot:
       type: object
       allOf:
@@ -1916,8 +2830,7 @@ components:
         status: { type: string, enum: [ Submitted ] }
         current_version: { type: integer, minimum: 1, maximum: 9999999999 }
         document_total: { $ref: "#/components/schemas/SalesAmount" }
-      required: [ order_number, customer_code, customer_name, warehouse_id, order_date, shipping_address,
-        payment_terms, notes, status, current_version, document_total ]
+      required: [ order_number, customer_code, customer_name, warehouse_id, order_date, shipping_address, payment_terms, notes, status, current_version, document_total ]
     EligibleOrderListResponse:
       allOf:
         - { $ref: "#/components/schemas/PagedSuccess" }
@@ -1935,10 +2848,7 @@ components:
         trip_reference:
           type: [ string, "null" ]
           readOnly: true
-          description: Public reference to the current Logistics Trip; maps to the agreed Logistics identifier for
-            TRIP_ID. Every line of an Order belongs to the same Trip, each for its full saved quantity.
-            Splitting an Order across Trips is unsupported. Draft cancellation clears the whole Order's references.
-            Logistics owns assignment history.
+          description: Public reference to the current Logistics Trip; maps to the agreed Logistics identifier for TRIP_ID. Every line of an Order belongs to the same Trip, each for its full saved quantity. Splitting an Order across Trips is unsupported. Draft cancellation clears the whole Order's references. Logistics owns assignment history.
         trip_assigned: { type: boolean, readOnly: true }
         trip_status:
           type: [ string, "null" ]
@@ -1970,8 +2880,7 @@ components:
         - { $ref: "#/components/schemas/OrderTripFields" }
     DatabaseCustomerRow:
       type: object
-      description: Database row after migrations 001-008. Storage documentation only; this schema does not add
-        fields to API requests or responses.
+      description: Database row after migrations 001-008. Storage documentation only; this schema does not add fields to API requests or responses.
       x-database-table: ME_OE_CUSTOMERS
       x-database-columns:
         CUSTOMER_CODE:
@@ -2176,8 +3085,7 @@ components:
         - AMOUNT_CUSTOMER_OWES_US >= 0
     DatabaseSalesDocumentRow:
       type: object
-      description: Database row after migrations 001-008. Storage documentation only; this schema does not add
-        fields to API requests or responses.
+      description: Database row after migrations 001-008. Storage documentation only; this schema does not add fields to API requests or responses.
       x-database-table: ME_OE_DOCUMENTS
       x-database-columns:
         RECORD#:
@@ -2242,13 +3150,10 @@ components:
       x-database-constraints:
         - CONSTRAINT ME_OE_DOC_PK PRIMARY KEY (CNY#, RECORD#)
         - CONSTRAINT ME_OE_DOC_COMPANY_FK FOREIGN KEY (CNY#) REFERENCES ME_COMPANY (ID)
-        - CONSTRAINT ME_OE_DOC_CUSTOMER_FK FOREIGN KEY (CNY#, CUSTOMER_RECORD#) REFERENCES ME_OE_CUSTOMERS (CNY#,
-          RECORD#)
+        - CONSTRAINT ME_OE_DOC_CUSTOMER_FK FOREIGN KEY (CNY#, CUSTOMER_RECORD#) REFERENCES ME_OE_CUSTOMERS (CNY#, RECORD#)
         - CONSTRAINT ME_OE_DOC_NUMBER_UK UNIQUE (CNY#, DOCUMENT_TYPE, DOCUMENT_NUMBER)
         - CONSTRAINT ME_OE_DOC_TYPE_CK CHECK ( DOCUMENT_TYPE IN ('SALES_QUOTE', 'SALES_ORDER', 'SALES_INVOICE') )
-        - CONSTRAINT ME_OE_DOC_STATUS_CK CHECK ( (DOCUMENT_TYPE IN ('SALES_QUOTE', 'SALES_INVOICE') AND STATUS IN
-          ('DRAFT', 'SUBMITTED')) OR (DOCUMENT_TYPE = 'SALES_ORDER' AND STATUS IN ('DRAFT', 'SUBMITTED',
-          'IN_PROGRESS', 'CLOSED')) )
+        - CONSTRAINT ME_OE_DOC_STATUS_CK CHECK ( (DOCUMENT_TYPE IN ('SALES_QUOTE', 'SALES_INVOICE') AND STATUS IN ('DRAFT', 'SUBMITTED')) OR (DOCUMENT_TYPE = 'SALES_ORDER' AND STATUS IN ('DRAFT', 'SUBMITTED', 'IN_PROGRESS', 'CLOSED')) )
       properties:
         RECORD#:
           type: integer
@@ -2395,8 +3300,7 @@ components:
             - CUSTOMER_RECORD#
     DatabaseSalesDocumentLineRow:
       type: object
-      description: Database row after Sales product-reference migration 010. Storage documentation only; this schema does not add
-        fields to API requests or responses.
+      description: Database row after Sales product-reference migration 010. Storage documentation only; this schema does not add fields to API requests or responses.
       x-database-table: ME_OE_DOCUMENT_LINES
       x-database-columns:
         RECORD#:
@@ -2448,10 +3352,8 @@ components:
         - CONSTRAINT ME_OE_LINE_PRODUCT_FK FOREIGN KEY (CNY#, PRODUCT_ID) REFERENCES ME_INV_PRODUCTS (COMPANY_ID, PRODUCT_ID)
         - CONSTRAINT ME_OE_LINE_PK PRIMARY KEY (CNY#, RECORD#)
         - CONSTRAINT ME_OE_LINE_COMPANY_FK FOREIGN KEY (CNY#) REFERENCES ME_COMPANY (ID)
-        - CONSTRAINT ME_OE_LINE_DOCUMENT_FK FOREIGN KEY (CNY#, DOCUMENT_RECORD#) REFERENCES ME_OE_DOCUMENTS (CNY#,
-          RECORD#)
-        - CONSTRAINT ME_OE_LINE_SOURCE_FK FOREIGN KEY (CNY#, SOURCE_LINE_RECORD#) REFERENCES ME_OE_DOCUMENT_LINES
-          (CNY#, RECORD#)
+        - CONSTRAINT ME_OE_LINE_DOCUMENT_FK FOREIGN KEY (CNY#, DOCUMENT_RECORD#) REFERENCES ME_OE_DOCUMENTS (CNY#, RECORD#)
+        - CONSTRAINT ME_OE_LINE_SOURCE_FK FOREIGN KEY (CNY#, SOURCE_LINE_RECORD#) REFERENCES ME_OE_DOCUMENT_LINES (CNY#, RECORD#)
         - CONSTRAINT ME_OE_LINE_POSITION_UK UNIQUE (CNY#, DOCUMENT_RECORD#, LINE_NUMBER)
         - CONSTRAINT ME_OE_LINE_QTY_CK CHECK (QUANTITY > 0 AND QUANTITY = TRUNC(QUANTITY))
         - CONSTRAINT ME_OE_LINE_PRICE_CK CHECK (UNIT_PRICE >= 0)
@@ -2559,8 +3461,7 @@ components:
             - SOURCE_LINE_RECORD#
     DatabaseSalesSourceLinkRow:
       type: object
-      description: Database row after migrations 001-008. Storage documentation only; this schema does not add
-        fields to API requests or responses.
+      description: Database row after migrations 001-008. Storage documentation only; this schema does not add fields to API requests or responses.
       x-database-table: ME_OE_SOURCE_LINKS
       x-database-columns:
         RECORD#:
@@ -2589,10 +3490,8 @@ components:
         - CONSTRAINT ME_OE_LINK_COMPANY_FK FOREIGN KEY (CNY#) REFERENCES ME_COMPANY (ID)
         - CONSTRAINT ME_OE_LINK_SOURCE_UK UNIQUE (CNY#, SOURCE_DOCUMENT_RECORD#)
         - CONSTRAINT ME_OE_LINK_TARGET_UK UNIQUE (CNY#, TARGET_DOCUMENT_RECORD#)
-        - CONSTRAINT ME_OE_LINK_SOURCE_FK FOREIGN KEY (CNY#, SOURCE_DOCUMENT_RECORD#) REFERENCES ME_OE_DOCUMENTS
-          (CNY#, RECORD#)
-        - CONSTRAINT ME_OE_LINK_TARGET_FK FOREIGN KEY (CNY#, TARGET_DOCUMENT_RECORD#) REFERENCES ME_OE_DOCUMENTS
-          (CNY#, RECORD#)
+        - CONSTRAINT ME_OE_LINK_SOURCE_FK FOREIGN KEY (CNY#, SOURCE_DOCUMENT_RECORD#) REFERENCES ME_OE_DOCUMENTS (CNY#, RECORD#)
+        - CONSTRAINT ME_OE_LINK_TARGET_FK FOREIGN KEY (CNY#, TARGET_DOCUMENT_RECORD#) REFERENCES ME_OE_DOCUMENTS (CNY#, RECORD#)
       properties:
         RECORD#:
           type: integer
@@ -2635,8 +3534,7 @@ components:
       additionalProperties: false
     DatabaseSalesPaymentRow:
       type: object
-      description: Database row after Sales migration 014 (optional payment reference). Storage documentation only; this schema does not add
-        fields to API requests or responses.
+      description: Database row after Sales migration 014 (optional payment reference). Storage documentation only; this schema does not add fields to API requests or responses.
       x-database-table: ME_OE_PAYMENTS
       x-database-columns:
         RECORD#:
@@ -2675,10 +3573,8 @@ components:
       x-database-constraints:
         - CONSTRAINT ME_OE_PAY_PK PRIMARY KEY (CNY#, RECORD#)
         - CONSTRAINT ME_OE_PAY_COMPANY_FK FOREIGN KEY (CNY#) REFERENCES ME_COMPANY (ID)
-        - CONSTRAINT ME_OE_PAY_INVOICE_FK FOREIGN KEY (CNY#, INVOICE_RECORD#) REFERENCES ME_OE_DOCUMENTS (CNY#,
-          RECORD#)
-        - CONSTRAINT ME_OE_PAY_ACTION_FK FOREIGN KEY (CNY#, ACTION_REFERENCE) REFERENCES ME_ACTIONS (COMPANY_ID,
-          ACTION_REFERENCE)
+        - CONSTRAINT ME_OE_PAY_INVOICE_FK FOREIGN KEY (CNY#, INVOICE_RECORD#) REFERENCES ME_OE_DOCUMENTS (CNY#, RECORD#)
+        - CONSTRAINT ME_OE_PAY_ACTION_FK FOREIGN KEY (CNY#, ACTION_REFERENCE) REFERENCES ME_ACTIONS (COMPANY_ID, ACTION_REFERENCE)
         - CONSTRAINT ME_OE_PAY_NUMBER_UK UNIQUE (CNY#, PAYMENT_NUMBER)
         - CONSTRAINT ME_OE_PAY_ACTION_UK UNIQUE (CNY#, ACTION_REFERENCE)
         - CONSTRAINT ME_OE_PAY_AMOUNT_CK CHECK (PAYMENT_AMOUNT > 0)
@@ -2762,3 +3658,464 @@ components:
         description: { $ref: "#/components/schemas/SalesLineInput/properties/description" }
         quantity: { $ref: "#/components/schemas/SalesQuantity" }
         unit_price: { $ref: "#/components/schemas/SalesUnitPrice" }
+    PlanningTripLineEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              $ref: '#/components/schemas/PlanningTripLine'
+    PlanningTripLine:
+      type: object
+      description: >
+        Saved line snapshot with current related details. For cancelled trips (X), only trip details are expanded; sales_line and product are null. Snapshot source IDs, quantities and weights remain available at the top level.
+      required: [ id, trip_id, sales_line_id, product_id, quantity, total_weight, line_load, created_at, updated_at, trip, sales_line, product ]
+      properties:
+        id:
+          type: integer
+        trip_id:
+          type: integer
+        sales_line_id:
+          type: integer
+        product_id:
+          type: integer
+        quantity:
+          type: integer
+        total_weight:
+          type: number
+          format: double
+          description: Full line weight in KG derived from Inventory unit grams and Sales quantity.
+        line_load:
+          type: number
+          format: double
+          description: Same full line KG weight, used for vehicle capacity checks.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: [ string, 'null' ]
+          format: date-time
+        trip:
+          anyOf:
+            - $ref: '#/components/schemas/TripLineTripDetails'
+            - type: 'null'
+        sales_line:
+          description: Null for cancelled/missing trips or when the saved line does not belong to the trip's Sales Order.
+          anyOf:
+            - $ref: '#/components/schemas/TripLineSalesDetails'
+            - type: 'null'
+        product:
+          description: Follows sales_line.product_id; null when the trip is cancelled or the Sales line/product cannot be resolved.
+          anyOf:
+            - $ref: '#/components/schemas/TripLineProductDetails'
+            - type: 'null'
+    TripLineProductDetails:
+      type: object
+      description: Inventory product reached through the matching Sales line; warehouse and SKU codes remain strings.
+      properties:
+        id:
+          type: integer
+        product_name:
+          type: string
+        sku:
+          type: string
+        warehouse_id:
+          type: string
+        unit_label:
+          type: string
+        unit_weight_grams:
+          type: number
+          format: double
+        is_active:
+          type: string
+        when_created:
+          type: string
+          format: date-time
+        when_updated:
+          type: [ string, 'null' ]
+          format: date-time
+        stock_balance:
+          description: Current company/product balance, not historical stock at delivery; null if no balance row exists.
+          anyOf:
+            - $ref: '#/components/schemas/TripLineStockBalance'
+            - type: 'null'
+    TripLineStockBalance:
+      type: object
+      required: [ product_id, on_hand, reserved, available, when_updated ]
+      properties:
+        product_id:
+          type: integer
+        on_hand:
+          type: integer
+        reserved:
+          type: integer
+        available:
+          type: integer
+          description: Database-calculated on_hand minus reserved.
+        when_updated:
+          type: string
+          format: date-time
+    TripLineSalesDetails:
+      type: object
+      description: Sales line matched by company, the trip's sales_order_id and the saved sales_line_id.
+      properties:
+        id:
+          type: integer
+        document_record_id:
+          type: integer
+        line_number:
+          type: integer
+        product_id:
+          type: integer
+        description:
+          type: [ string, 'null' ]
+        quantity:
+          type: integer
+        unit_price:
+          type: number
+          format: double
+        source_line_record_id:
+          type: [ integer, 'null' ]
+        trip_id:
+          type: [ integer, 'null' ]
+        logistics_trip_line_id:
+          type: [ integer, 'null' ]
+        trip_status:
+          type: [ string, 'null' ]
+        whencreated:
+          type: string
+          format: date-time
+        whenmodified:
+          type: string
+          format: date-time
+    TripLineTripDetails:
+      type: object
+      description: Parent trip details; creator, updater and company data are excluded.
+      properties:
+        id:
+          type: integer
+        trip_code:
+          type: integer
+        vehicle_id:
+          type: integer
+        driver_id:
+          type: integer
+        sales_order_id:
+          type: integer
+        status:
+          type: string
+          enum: [ D, S, C, X ]
+        planned_departure_at:
+          type: string
+          format: date-time
+        assigned_at:
+          type: string
+          format: date-time
+        assigned_by:
+          type: [ integer, 'null' ]
+        cancelled_at:
+          type: [ string, 'null' ]
+          format: date-time
+        cancelled_by:
+          type: [ integer, 'null' ]
+        cancellation_reason:
+          type: [ string, 'null' ]
+        dispatched_at:
+          type: [ string, 'null' ]
+          format: date-time
+        dispatched_by:
+          type: [ integer, 'null' ]
+        delivered_at:
+          type: [ string, 'null' ]
+          format: date-time
+        delivered_by:
+          type: [ integer, 'null' ]
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: [ string, 'null' ]
+          format: date-time
+    PlanningTripLineListEnvelope:
+      allOf:
+        - $ref: '#/components/schemas/GenericSuccess'
+        - type: object
+          properties:
+            result:
+              type: object
+              required: [ items, page, page_size ]
+              properties:
+                items:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/PlanningTripLine'
+                page:
+                  type: integer
+                page_size:
+                  type: integer
+    SuccessEnvelope:
+      allOf:
+        - { $ref: "#/components/schemas/ApiSuccess" }
+        - properties: { operation_id: { type: "null" }, current_version: { type: "null" }, result: { type: object } }
+    Identity:
+      type: object
+      required: [ id, username, company_id, company_name, roles, is_admin, must_change_password, permissions ]
+      properties:
+        id: { type: string }
+        username: { type: string }
+        company_id: { type: integer }
+        company_name: { type: string }
+        roles: { type: array, items: { type: string } }
+        is_admin: { type: boolean }
+        must_change_password: { type: boolean }
+        permissions: { type: array, items: { type: string } }
+
+  responses:
+    BadRequest:
+      description: Invalid field, type, range or unknown field
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing, invalid or expired authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Permission, role or ownership restriction
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found in the authenticated company
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: State, version, uniqueness, capacity or resource conflict
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unavailable:
+      description: Database, configuration or required dependency unavailable
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error:
+      description: |-
+        400 validation; 401 unauthenticated; 403 forbidden; 404 not found; 409 state/source/revision conflict; 415 JSON required; 500 server error; 503 dependency unavailable.
+        Exact business validation messages:
+        - Missing required field: Enter {Field label}.
+        - Overlength: {Field label} must be {limit} characters or fewer.
+        - Customer Code cannot be changed after creation.
+        - Customer Code may contain only letters, numbers and hyphens.
+        - Enter a valid Email Address.
+        - Enter a valid Phone Number.
+        - Enter Country.
+        - Country must be 80 characters or fewer.
+        - Select a valid Is Active value (T or F).
+        - Select valid Payment Terms.
+        - Amount Customer Owes Us is calculated and cannot be edited.
+        - Customer Code already exists. Enter a unique code.
+        - This document has changed. Refresh and try again.
+        - This action reference belongs to a different request.
+        - Enter {Field label}. / {Field label} must be {limit} characters or fewer.
+        - Add at least one item line.
+        - Select a valid {Field label} available to your company.
+        - Selected {Customer / Item / Warehouse} is inactive. Select an active record.
+        - Enter a valid {Date label} in YYYY-MM-DD format.
+        - {Date label} must be on or after {Earlier date label}.
+        - From Date must be on or before To Date.
+        - Line {n}: Select a valid line belonging to this document.
+        - Line {n}: Duplicate line identifier.
+        - Line {n}: Select an active Item available to your company.
+        - Line {n}: Enter Description. / Line {n}: Description must be 200 characters or fewer.
+        - Line {n}: Enter a positive whole Quantity with up to 9 digits.
+        - Line {n}: Enter Unit Price of 0 or more, with up to 10 whole digits and 2 decimal places.
+        - Line {n}: Warehouse must match the document Warehouse.
+        - Line {n}: Line Amount is calculated and cannot be edited.
+        - Document Total is calculated and cannot be edited.
+        - {Line Amount / Document Total} exceeds the allowed numeric limit.
+        - Use the available action to change Document Status.
+        - Only Draft documents can be edited.
+        - Only a saved Draft can be submitted.
+        - Only Submitted documents can move to Draft.
+        - Cannot move to Draft: this document is used as a source by {Document number}.
+        - Only Draft documents with no downstream documents can be deleted.
+        - Selected source is no longer available. Refresh and select another eligible source.
+        - Cannot move to Draft: a payment has been recorded for this Invoice.
+        - Enter Payment Amount. / Enter a valid Payment Amount.
+        - Payment Amount must be greater than 0.
+        - Payment Amount can have at most 2 decimal places.
+        - Payment Amount exceeds the allowed numeric limit.
+        - Payment Amount cannot exceed Amount Due ({current amount due}).
+        - Payment Reference must be 50 characters or fewer.
+        - Enter Payment Date.
+        - Enter a valid Payment Date in YYYY-MM-DD format.
+        - Payment Date must be on or after Invoice Date.
+        - Payment Date cannot be in the future.
+        - Submit the Invoice before recording a payment.
+        - This Invoice is fully paid. No further payment can be recorded.
+        - Amount Due has changed to {current amount due}. Review the amount and try again.
+        - {Field label} must match the source document.
+        - Source-linked lines cannot be added, changed or removed.
+        - {Date label} cannot be in the future.
+        - You do not have permission to perform this action.
+        - Invoice Total must be greater than 0.
+        - In Progress and Closed are updated by Logistics and cannot be changed manually.
+        - Cannot move to Draft: this Order is assigned to a Logistics Trip.
+        - Cannot move to Draft: Order is In Progress or Closed.
+        - Invoice must retain its automatically linked Submitted, In Progress or Closed Order.
+        - Selected Order is already used by another Invoice.
+      headers: { WWW-Authenticate: { description: Present for HTTP 401., schema: { type: string } } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/SalesErrorResponse" } } }
+    Customer:
+      description: Saved Customer with generated numeric id, immutable customer_code and calculated balance. No Customer revision is currently defined.
+      content: { application/json: { schema: { $ref: "#/components/schemas/CustomerResponse" } } }
+    CustomerList:
+      description: Paged records.
+      content: { application/json: { schema: { $ref: "#/components/schemas/CustomerListResponse" } } }
+    Quote:
+      description: Saved record, calculated values, permitted actions and revision.
+      content: { application/json: { schema: { $ref: "#/components/schemas/QuoteResponse" } } }
+    QuoteList:
+      description: Paged records.
+      content: { application/json: { schema: { $ref: "#/components/schemas/QuoteListResponse" } } }
+    QuoteDeleted:
+      description: Draft deleted; number never reused.
+      content: { application/json: { schema: { $ref: "#/components/schemas/QuoteDeleteResponse" } } }
+    Order:
+      description: Saved record, calculated values, permitted actions and revision.
+      content: { application/json: { schema: { $ref: "#/components/schemas/OrderResponse" } } }
+    OrderList:
+      description: Paged records.
+      content: { application/json: { schema: { $ref: "#/components/schemas/OrderListResponse" } } }
+    OrderDeleted:
+      description: Draft deleted; number never reused.
+      content: { application/json: { schema: { $ref: "#/components/schemas/OrderDeleteResponse" } } }
+    Invoice:
+      description: Saved record, calculated values, permitted actions and revision.
+      content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceResponse" } } }
+    InvoiceList:
+      description: Paged records.
+      content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceListResponse" } } }
+    InvoiceDeleted:
+      description: Draft deleted; number never reused.
+      content: { application/json: { schema: { $ref: "#/components/schemas/InvoiceDeleteResponse" } } }
+    Payment:
+      description: Payment recorded once; updated Invoice snapshot.
+      content: { application/json: { schema: { $ref: "#/components/schemas/PaymentCreateResponse" } } }
+    PaymentHistory:
+      description: Immutable payment history.
+      content: { application/json: { schema: { $ref: "#/components/schemas/PaymentHistoryResponse" } } }
+    Documents:
+      description: Paged document summaries.
+      content: { application/json: { schema: { $ref: "#/components/schemas/DocumentListResponse" } } }
+    CustomerChoices:
+      description: Same-company Customer choices with is_active T, numeric id and Customer Code.
+      content: { application/json: { schema: { $ref: "#/components/schemas/CustomerChoiceListResponse" } } }
+    ItemChoices:
+      description: Active same-company choices.
+      content: { application/json: { schema: { $ref: "#/components/schemas/ItemChoiceListResponse" } } }
+    WarehouseChoices:
+      description: Active same-company choices.
+      content: { application/json: { schema: { $ref: "#/components/schemas/WarehouseChoiceListResponse" } } }
+    EligibleOrders:
+      description: Submitted Sales Orders without an existing Invoice, scoped to the current company.
+      content: { application/json: { schema: { $ref: "#/components/schemas/EligibleOrderListResponse" } } }
+    InventoryConflict:
+      description: |-
+        No Order status or partial reservation change.
+        - Item {Item Code}: requested {requested}; available {available}. Update Quantity and try again.
+        - Inventory availability changed. Review the available quantities and try again.
+      content: { application/json: { schema: { $ref: "#/components/schemas/SalesErrorResponse" } } }
+    InventoryUnavailable:
+      description: |-
+        No successful action while Inventory availability, reservation or release cannot be confirmed.
+        - Unable to check Inventory availability. Please try again.
+        - Unable to reserve Inventory for this Order. Please try again.
+        Release failures or unknown outcomes must identify the Inventory dependency; reconcile before retrying a different request.
+      content: { application/json: { schema: { $ref: "#/components/schemas/SalesErrorResponse" } } }
+    CustomerQuoteError:
+      description: |-
+        400 validation; 401 unauthenticated; 403 forbidden; 404 not found; 409 state/source/revision conflict; 415 JSON required; 500 server error; 503 dependency unavailable.
+        Exact business validation messages:
+        - Missing required field: Enter {Field label}.
+        - Overlength: {Field label} must be {limit} characters or fewer.
+        - Customer Code cannot be changed after creation.
+        - Customer Code may contain only letters, numbers and hyphens.
+        - Enter a valid Email Address.
+        - Enter a valid Phone Number.
+        - Enter Country.
+        - Country must be 80 characters or fewer.
+        - Select a valid Is Active value (T or F).
+        - Select valid Payment Terms.
+        - Amount Customer Owes Us is calculated and cannot be edited.
+        - Customer Code already exists. Enter a unique code.
+        - This document has changed. Refresh and try again.
+        - This action reference belongs to a different request.
+        - Enter {Field label}. / {Field label} must be {limit} characters or fewer.
+        - Add at least one item line.
+        - Select a valid {Field label} available to your company.
+        - Selected {Customer / Item / Warehouse} is inactive. Select an active record.
+        - Enter a valid {Date label} in YYYY-MM-DD format.
+        - {Date label} must be on or after {Earlier date label}.
+        - From Date must be on or before To Date.
+        - Line {n}: Select a valid line belonging to this document.
+        - Line {n}: Duplicate line identifier.
+        - Line {n}: Select an active Item available to your company.
+        - Line {n}: Enter Description. / Line {n}: Description must be 200 characters or fewer.
+        - Line {n}: Enter a positive whole Quantity with up to 9 digits.
+        - Line {n}: Enter Unit Price of 0 or more, with up to 10 whole digits and 2 decimal places.
+        - Line {n}: Warehouse must match the document Warehouse.
+        - Line {n}: Line Amount is calculated and cannot be edited.
+        - Document Total is calculated and cannot be edited.
+        - {Line Amount / Document Total} exceeds the allowed numeric limit.
+        - Use the available action to change Document Status.
+        - Only Draft documents can be edited.
+        - Only a saved Draft can be submitted.
+        - Only Submitted documents can move to Draft.
+        - Cannot move to Draft: this document is used as a source by {Document number}.
+        - Only Draft documents with no downstream documents can be deleted.
+        - Selected source is no longer available. Refresh and select another source, or leave Source blank.
+        - Cannot move to Draft: a payment has been recorded for this Invoice.
+        - Enter Payment Amount. / Enter a valid Payment Amount.
+        - Payment Amount must be greater than 0.
+        - Payment Amount can have at most 2 decimal places.
+        - Payment Amount exceeds the allowed numeric limit.
+        - Payment Amount cannot exceed Amount Due ({current amount due}).
+        - Payment Reference must be 50 characters or fewer.
+        - Enter Payment Date.
+        - Enter a valid Payment Date in YYYY-MM-DD format.
+        - Payment Date must be on or after Invoice Date.
+        - Payment Date cannot be in the future.
+        - Submit the Invoice before recording a payment.
+        - This Invoice is fully paid. No further payment can be recorded.
+        - Amount Due has changed to {current amount due}. Review the amount and try again.
+        - {Field label} must match the source document.
+        - Source-linked lines cannot be added, changed or removed.
+        - {Date label} cannot be in the future.
+        - You do not have permission to perform this action.
+        - Invoice Total must be greater than 0.
+        - In Progress and Closed are updated by Logistics and cannot be changed manually.
+        - Cannot move to Draft: this Order is assigned to a Logistics Trip.
+        - Cannot move to Draft: Order is In Progress or Closed.
+        - Select a Submitted, In Progress or Closed Order, or leave Source blank for a standalone Invoice.
+        - Selected Order is already used by another Invoice.
+      headers: { WWW-Authenticate: { description: Present for HTTP 401., schema: { type: string } } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/SalesErrorResponse" } } }
+    Identity:
+      description: Authenticated identity.
+      content: { application/json: { schema: { $ref: "#/components/schemas/IdentityResponse" } } }
