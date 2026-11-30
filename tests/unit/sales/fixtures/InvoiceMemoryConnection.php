@@ -101,7 +101,27 @@ final class InvoiceMemoryConnection implements Connection
             return $row === null ? [] : [$row];
         }
         if (str_contains($sql, 'AS ORDER_NUMBER') && str_contains($sql, 'NOT EXISTS')) {
-            return [];
+            $rows = [];
+            foreach ($this->documents as $document) {
+                if ($document['CNY#'] !== $company || $document['DOCUMENT_TYPE'] !== 'SALES_ORDER'
+                    || $document['STATUS'] !== 'SUBMITTED') { continue; }
+                $claimed = array_filter($this->links, static fn (array $link): bool =>
+                    $link['CNY#'] === $company && (string) $link['SOURCE_DOCUMENT_RECORD#'] === (string) $document['RECORD#']);
+                if ($claimed !== []) { continue; }
+                $customer = $this->customers[$document['CUSTOMER_RECORD#']] ?? null;
+                if ($customer === null || $customer['CNY#'] !== $company) { continue; }
+                $total = 0;
+                foreach ($this->lines as $line) {
+                    if ($line['CNY#'] === $company && $line['DOCUMENT_RECORD#'] === $document['RECORD#']) {
+                        $total = InvoiceMoney::add($total, InvoiceMoney::line($line['SAVED_QUANTITY'], $line['SAVED_PRICE'])['cents']);
+                    }
+                }
+                $rows[] = [...$document, 'ORDER_NUMBER' => $document['DOCUMENT_NUMBER'],
+                    'CUSTOMER_CODE' => $customer['CUSTOMER_CODE'], 'CUSTOMER_NAME' => $customer['CUSTOMER_NAME'] ?? 'Test customer',
+                    'ORDER_DATE' => $document['SAVED_DATE'], 'DOCUMENT_TOTAL' => InvoiceMoney::format($total)];
+            }
+            usort($rows, static fn (array $a, array $b): int => [$a['ORDER_DATE'], $a['ORDER_NUMBER']] <=> [$b['ORDER_DATE'], $b['ORDER_NUMBER']]);
+            return array_slice($rows, $p['offset_rows'], $p['limit_rows']);
         }
         if (str_contains($sql, 'WITH LINE_TOTALS')) {
             $rows = [];
