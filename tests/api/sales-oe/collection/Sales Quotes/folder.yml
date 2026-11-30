@@ -1,0 +1,7 @@
+info:
+  name: Sales Quotes
+  type: folder
+  seq: 3
+
+request:
+  auth: inherit

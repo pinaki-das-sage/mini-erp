@@ -1,0 +1,133 @@
+meta {
+  name: TC027 Create stale-update fixture
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/sales/quotes
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const IDS=[27,21,24,55,56,47,109];const ENTRY="N0017";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(false&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of ["customer_code"])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+  if(true)set("negative_ok",true);else if(get("negative_ok")!==true)reasons.push('earlier fixture/workflow step failed');
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{const payload=(quoteBody({lines:[line()]}));req.setBody(payload);set(ENTRY+'_sent',payload);}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[201].includes(res.getStatus())&&body&&body.success===true;
+  set("N0017",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+  if(!matched)set("negative_ok",false);
+
+  if(matched){set('quote_number',body.result.quote_number);set('quote_version',body.result.current_version);set('quote_saved',body.result);}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC027 Create stale-update fixture - expected HTTP and envelope",()=>{
+    expect([201]).to.include(res.getStatus());
+    expect(body.success).to.equal(true);
+    expect(body.error).to.equal(null);expect(body.result).to.not.equal(null);
+
+
+  });
+  if ([201].includes(res.getStatus()) && body && body.success === true) {
+
+  }
+}
+
+docs {
+  TC27: Verify that a stale Draft update cannot overwrite a newer Draft update
+  Preconditions: User A and User B can update the same editable standalone Draft. Both users open the same saved version before either user makes a change.
+  Steps: GET Draft twice; both clients capture result.current_version=v. Client A POSTs update with expected_version=v and complete intended lines. Client B sends a different update with expected_version=v. GET current document. Separately send a fresh same-value update with the latest expected_version; do not label it a replay. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: A commits once. B returns HTTP 409 with "This document has changed. Refresh and try again." and ErrorResponse shape; newer values survive. GET returns authoritative current_version. ErrorResponse currently declares current_version null, so the requested current-version-in-error assertion needs C12. Same values alone do not identify an idempotent replay.
+  Dependencies: C01; C08; C11; C12
+
+  TC21: Verify that removing the last remaining line from a Draft is rejected
+  Preconditions: User has document Update permission. An editable standalone Draft contains exactly one valid saved item line.
+  Steps: 1. Retrieve the Draft and note its line identifier and current values. 2. Submit the complete intended line collection as empty, thereby attempting to remove the final line. 3. Save the Draft. 4. Retrieve the document again. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: The request is rejected with: Add at least one item line. The existing line remains unchanged. Document Total, source reservation, Document Status and Customer balance are not changed.
+  Dependencies: C01; C11; C12
+
+  TC24: Verify that a foreign saved line identifier is rejected
+  Preconditions: User has document Update permission. Draft A and Draft B are editable standalone documents with different stable saved line identifiers.
+  Steps: 1. Retrieve Draft A and Draft B. 2. Prepare an update for Draft A. 3. Include a saved line identifier belonging to Draft B in Draft A's complete line collection. 4. Submit the update. 5. Retrieve both documents. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: The request is rejected with: Line 1: Select a valid line belonging to this document. Neither Draft A nor Draft B is changed, and no line is moved or duplicated.
+  Dependencies: C01; C12
+
+  TC55: Verify Description length and line Warehouse validation
+  Preconditions: User can update an editable standalone Draft. The Draft header Warehouse is WH-01 and the line is otherwise valid.
+  Steps: 1. Enter a Description with 201 characters and save. 2. Confirm the Draft is unchanged. 3. Enter line Warehouse WH-02 while the document Warehouse is WH-01 and save. 4. GET the Draft again. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: The long Description is rejected with: Line 1: Description must be 200 characters or fewer. The Warehouse mismatch is rejected with: Line 1: Warehouse must match the document Warehouse. No line, total or document value changes after either request.
+  Dependencies: C01; C12
+
+  TC56: Verify caller cannot edit Line Amount or Document Total
+  Preconditions: Editable Draft has calculated Line Amount and Document Total.
+  Steps: 1. Supply forged Line Amount. 2. Supply forged Document Total. 3. Save each request. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Supplying or changing Line Amount is rejected with: Line 1: Line Amount is calculated and cannot be edited. Supplying or changing Document Total is rejected with: Document Total is calculated and cannot be edited. Server-calculated values remain authoritative and unchanged.
+  Dependencies: C01; C12
+
+  TC47: Verify direct Document Status update is rejected
+  Preconditions: A valid Draft exists and user has Update permission.
+  Steps: 1. Send ordinary update with Document Status=Submitted instead of action endpoint. 2. Retrieve record. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Request is rejected with: Use the available action to change Document Status. Draft remains unchanged.
+  Dependencies: C01; C12
+
+  TC109: Verify duplicate saved line identity
+  Preconditions: Editable standalone two-line Draft; saved line L1 belongs to it.
+  Steps: POST replacement lines containing L1 twice, with identical values; repeat with different values for the duplicate. Refresh expected_version for reset fixtures. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: HTTP 400 with "Line {n}: Duplicate line identifier." and affected line information. Atomic rejection regardless of order; no VERSION/totals/source/balance changes.
+  Dependencies: C01; C12
+
+  Coverage: PARTIAL.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

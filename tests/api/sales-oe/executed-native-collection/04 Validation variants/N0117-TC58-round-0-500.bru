@@ -1,0 +1,97 @@
+meta {
+  name: TC58 round-0.500
+  type: http
+  seq: 117
+}
+
+post {
+  url: {{baseUrl}}/sales/quotes
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const IDS=[58];const ENTRY="N0117";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(false&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{const payload=((()=>{const p=quoteBody({lines:[line({quantity:'1',unit_price:'0.01'})]});const value="0.500";if(value===undefined)delete p.lines[0]["quantity"];else p.lines[0]["quantity"]=value;return p;})());req.setBody(payload);set(ENTRY+'_sent',payload);}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[400].includes(res.getStatus())&&body&&body.success===false;
+  set("N0117",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+
+
+  if(matched){}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC58 round-0.500 - expected HTTP and envelope",()=>{
+    expect([400]).to.include(res.getStatus());
+    expect(body.success).to.equal(false);
+    expect(body.result).to.equal(null);expect(body.error.code).to.be.a('string').and.not.empty;expect(body.error.message).to.be.a('string').and.not.empty;
+
+
+  });
+  if ([400].includes(res.getStatus()) && body && body.success === false) {
+  test('Fractional Quantity rejected under confirmed whole-number rule',()=>expect(body.error.code).to.equal('VALIDATION_ERROR'));
+  }
+}
+
+docs {
+  TC58: Verify half-up rounding and read response line structure
+  Preconditions: Decimal-capable v8 fixture required; OpenAPI SalesQuantity currently rejects fractions (C02). Use exact decimal arithmetic and JSON decimal strings for quantity/unit_price. Authorize Draft create/update.
+  Steps: Run separately at unit_price="0.01": quantity="0.499", "0.500", "0.501". Expected line_amount: "0.00", "0.01", "0.01". Then create three such lines together and GET ordered lines and totals. Compare using Decimal, never binary float. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Half-up to two decimals per line; three-line document_total="0.02" (sum rounded lines, not rounded sum of raw products). Assert stable line_id, line_number order, Item/product field per chosen schema, description, quantity, unit_price, warehouse_id and line_amount. Fractional execution is blocked by C02 until reconciled.
+  Dependencies: C01; C02; C12
+
+  Coverage: PARTIAL. Each dataset row is isolated. Shared document inputs exercised here for Quote only; Order/Invoice and hidden persistence evidence remain incomplete.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

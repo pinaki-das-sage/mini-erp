@@ -1,0 +1,6 @@
+info:
+  name: QA-dependent test definitions
+  type: folder
+  seq: 8
+request:
+  auth: inherit

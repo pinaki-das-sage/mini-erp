@@ -1,0 +1,312 @@
+info:
+  name: Create a Draft Quote
+  type: http
+  seq: 1
+  tags:
+    - Sales Quotes
+http:
+  method: POST
+  url: "{{baseUrl}}/sales/quotes"
+  body:
+    type: json
+    data: "{}"
+  auth: none
+  headers:
+    - name: Accept
+      value: application/json
+    - name: Content-Type
+      value: application/json
+runtime:
+  scripts:
+    - type: before-request
+      code: |-
+        try {
+        const read=(k)=>bru.hasVar(k)?bru.getVar(k):(bru.hasEnvVar(k)?bru.getEnvVar(k):undefined);
+        const save=(k,v)=>bru.setVar(k,v);
+        const need=(k)=>{const v=read(k);if(v===undefined||v===null||v==='')throw new Error('Blocked: run successful earlier step for '+k);return v;};
+        const base=String(read('baseUrl')||'').replace(/\/$/,'');
+        const today=String(read('business_date')||'2026-11-27');
+        const customer=()=>({customer_name:'QA-'+Date.now(),billing_address_line_1:'12 Market Road',city:'Bengaluru',country:'India',is_active:'T'});
+        const quote=()=>({customer_code:need('customer_code'),warehouse_id:String(read('warehouse_id')||'W01'),quote_date:today,payment_terms:'NET_30',notes:'Scripted endpoint test',lines:[{product_id:String(read('product_id')||'241'),quantity:'1',unit_price:'10.00',description:'Automation product'}]});
+        async function call(method,url,data){const headers={Authorization:'Bearer '+need('token'),Accept:'application/json'};if(data!==undefined)headers['Content-Type']='application/json';const response=await bru.sendRequest({method,url:base+url,headers,...(data===undefined?{}:{data}),timeout:30000,validateStatus:null});return {status:response.status,body:response.data};}
+        async function ok(method,url,data,status=200){const r=await call(method,url,data);if(r.status!==status||!r.body||r.body.success!==true)throw new Error('Fixture '+method+' '+url+' failed: HTTP '+r.status+' '+(r.body&&r.body.error?r.body.error.message:''));return r.body.result;}
+        async function submittedQuote(){let q=await ok('POST','/sales/quotes',quote(),201);q=await ok('POST','/sales/quotes/'+q.quote_number+'/submit',{expected_version:q.current_version});return q;}
+        async function submittedOrder(){const q=await submittedQuote();let o=await ok('POST','/sales/orders',{source_quote_number:q.quote_number,order_date:today},201);o=await ok('POST','/sales/orders/'+o.order_number+'/submit',{expected_version:o.current_version});return o;}
+        async function draftInvoice(){const o=await submittedOrder();let i;if(o.invoice_number)i=await ok('GET','/sales/invoices/'+o.invoice_number);else i=await ok('POST','/sales/invoices',{source_order_number:o.order_number},201);return i;}
+        if(!/^https?:\/\//.test(base))throw new Error('Set baseUrl to the full server API URL in the selected environment');
+        req.setHeader('Authorization','Bearer '+need('token'));
+        req.setBody({...quote(),lines:[{...quote().lines[0],quantity:'2',unit_price:'125.50'},{...quote().lines[0],quantity:'1',unit_price:'10.00'}]});
+        } catch (e) {
+        const status=e&&e.response?e.response.status:(e?e.status:null);
+        const message=e&&e.response&&e.response.data&&e.response.data.error?e.response.data.error.message:(e&&e.message?e.message:String(e));
+        throw new Error("Create a Draft Quote: "+(status?'HTTP '+status+' ':'')+message);
+        }
+    - type: after-response
+      code: |-
+        const read=(k)=>bru.hasVar(k)?bru.getVar(k):(bru.hasEnvVar(k)?bru.getEnvVar(k):undefined);
+        const save=(k,v)=>bru.setVar(k,v);
+        const need=(k)=>{const v=read(k);if(v===undefined||v===null||v==='')throw new Error('Blocked: run successful earlier step for '+k);return v;};
+        const base=String(read('baseUrl')||'').replace(/\/$/,'');
+        const today=String(read('business_date')||'2026-11-27');
+        const customer=()=>({customer_name:'QA-'+Date.now(),billing_address_line_1:'12 Market Road',city:'Bengaluru',country:'India',is_active:'T'});
+        const quote=()=>({customer_code:need('customer_code'),warehouse_id:String(read('warehouse_id')||'W01'),quote_date:today,payment_terms:'NET_30',notes:'Scripted endpoint test',lines:[{product_id:String(read('product_id')||'241'),quantity:'1',unit_price:'10.00',description:'Automation product'}]});
+        async function call(method,url,data){const headers={Authorization:'Bearer '+need('token'),Accept:'application/json'};if(data!==undefined)headers['Content-Type']='application/json';const response=await bru.sendRequest({method,url:base+url,headers,...(data===undefined?{}:{data}),timeout:30000,validateStatus:null});return {status:response.status,body:response.data};}
+        async function ok(method,url,data,status=200){const r=await call(method,url,data);if(r.status!==status||!r.body||r.body.success!==true)throw new Error('Fixture '+method+' '+url+' failed: HTTP '+r.status+' '+(r.body&&r.body.error?r.body.error.message:''));return r.body.result;}
+        async function submittedQuote(){let q=await ok('POST','/sales/quotes',quote(),201);q=await ok('POST','/sales/quotes/'+q.quote_number+'/submit',{expected_version:q.current_version});return q;}
+        async function submittedOrder(){const q=await submittedQuote();let o=await ok('POST','/sales/orders',{source_quote_number:q.quote_number,order_date:today},201);o=await ok('POST','/sales/orders/'+o.order_number+'/submit',{expected_version:o.current_version});return o;}
+        async function draftInvoice(){const o=await submittedOrder();let i;if(o.invoice_number)i=await ok('GET','/sales/invoices/'+o.invoice_number);else i=await ok('POST','/sales/invoices',{source_order_number:o.order_number},201);return i;}
+        const body=res.getBody();
+        if(res.getStatus()===201&&body.success){save('quote_number',body.result.quote_number);save('quote_version',body.result.current_version);save('quote_response',body.result);}
+    - type: tests
+      code: |-
+        const read=(k)=>bru.hasVar(k)?bru.getVar(k):(bru.hasEnvVar(k)?bru.getEnvVar(k):undefined);
+        const save=(k,v)=>bru.setVar(k,v);
+        const need=(k)=>{const v=read(k);if(v===undefined||v===null||v==='')throw new Error('Blocked: run successful earlier step for '+k);return v;};
+        const base=String(read('baseUrl')||'').replace(/\/$/,'');
+        const today=String(read('business_date')||'2026-11-27');
+        const customer=()=>({customer_name:'QA-'+Date.now(),billing_address_line_1:'12 Market Road',city:'Bengaluru',country:'India',is_active:'T'});
+        const quote=()=>({customer_code:need('customer_code'),warehouse_id:String(read('warehouse_id')||'W01'),quote_date:today,payment_terms:'NET_30',notes:'Scripted endpoint test',lines:[{product_id:String(read('product_id')||'241'),quantity:'1',unit_price:'10.00',description:'Automation product'}]});
+        async function call(method,url,data){const headers={Authorization:'Bearer '+need('token'),Accept:'application/json'};if(data!==undefined)headers['Content-Type']='application/json';const response=await bru.sendRequest({method,url:base+url,headers,...(data===undefined?{}:{data}),timeout:30000,validateStatus:null});return {status:response.status,body:response.data};}
+        async function ok(method,url,data,status=200){const r=await call(method,url,data);if(r.status!==status||!r.body||r.body.success!==true)throw new Error('Fixture '+method+' '+url+' failed: HTTP '+r.status+' '+(r.body&&r.body.error?r.body.error.message:''));return r.body.result;}
+        async function submittedQuote(){let q=await ok('POST','/sales/quotes',quote(),201);q=await ok('POST','/sales/quotes/'+q.quote_number+'/submit',{expected_version:q.current_version});return q;}
+        async function submittedOrder(){const q=await submittedQuote();let o=await ok('POST','/sales/orders',{source_quote_number:q.quote_number,order_date:today},201);o=await ok('POST','/sales/orders/'+o.order_number+'/submit',{expected_version:o.current_version});return o;}
+        async function draftInvoice(){const o=await submittedOrder();let i;if(o.invoice_number)i=await ok('GET','/sales/invoices/'+o.invoice_number);else i=await ok('POST','/sales/invoices',{source_order_number:o.order_number},201);return i;}
+        test('Expected HTTP 201 and success envelope',()=>{expect(res.getStatus()).to.equal(201);const b=res.getBody();expect(b.success).to.equal(true);expect(b.error).to.equal(null);expect(b.result).to.not.equal(null);});
+        if(res.getStatus()===201&&res.getBody()&&res.getBody().success===true){
+        test('New quote is Draft with a version',()=>{const r=res.getBody().result;expect(r.status).to.equal('Draft');expect(r.quote_number).to.be.a('string').and.not.empty;expect(r.current_version).to.be.a('number');});test('TC005 Whole Quantity with decimal price',()=>expect(res.getBody().result.document_total).to.equal('261.00'));test('TC006 Empty lines rejected',async()=>{const r=await call('POST','/sales/quotes',{...quote(),lines:[]});expect(r.status).to.equal(400);expect(r.body.error.code).to.equal('VALIDATION_ERROR');});
+        test('TC023 Fractional Quantity rejected',async()=>{const q=quote();q.lines[0].quantity='1.25';const r=await call('POST','/sales/quotes',q);expect(r.status).to.equal(400);});
+        test('TC023 Three-decimal price rejected',async()=>{const q=quote();q.lines[0].unit_price='1.001';const r=await call('POST','/sales/quotes',q);expect(r.status).to.equal(400);});
+        }
+        // Workbook assertions v2
+        if(res.getStatus()>=200&&res.getStatus()<300&&res.getBody()&&res.getBody().success===true){
+        test('TC005 Multiple lines and stable identities',()=>{const r=res.getBody().result;expect(r.lines.length).to.equal(2);expect(r.lines[0].line_amount).to.equal('251.00');expect(r.lines[1].line_amount).to.equal('10.00');expect(new Set(r.lines.map(l=>l.line_id)).size).to.equal(2);});
+        test('TC007 Invalid date order rejected',async()=>{const q=quote();q.valid_until='2000-01-01';const r=await call('POST','/sales/quotes',q);expect(r.status).to.equal(400);expect(r.body.success).to.equal(false);expect(r.body.error.code).to.equal('VALIDATION_ERROR');});test('TC058 TC069 Line structure and exact whole-Quantity arithmetic',()=>{const r=res.getBody().result;expect(r.lines).to.be.an('array').and.not.empty;let sum=BigInt(0);const ids=new Set();r.lines.forEach((l,index)=>{expect(l.line_id).to.be.a('string').and.not.empty;expect(ids.has(l.line_id)).to.equal(false);ids.add(l.line_id);expect(l.line_number).to.equal(index+1);expect(String(l.product_id)).to.match(/^[1-9][0-9]*$/);expect(l.description).to.be.a('string').and.not.empty;expect(String(l.quantity)).to.match(/^[1-9][0-9]*$/);expect(l.unit_price).to.match(/^[0-9]+[.][0-9]{2}$/);expect(l.line_amount).to.match(/^[0-9]+[.][0-9]{2}$/);expect(BigInt(l.line_amount.replace('.',''))).to.equal(BigInt(l.quantity)*BigInt(l.unit_price.replace('.','')));sum+=BigInt(l.line_amount.replace('.',''));});expect(BigInt(r.document_total.replace('.',''))).to.equal(sum);expect(r.current_version).to.be.a('number');});
+        }
+settings:
+  encodeUrl: true
+  timeout: 0
+  followRedirects: true
+  maxRedirects: 5
+  forwardAuthorizationHeader: false
+examples:
+  - name: 201 Response
+    description: Saved record, calculated values, permitted actions and revision.
+    request:
+      url: "{{baseUrl}}/sales/quotes"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "customer_code": "CUST-0023",
+            "warehouse_id": "W01",
+            "quote_date": "2026-11-24",
+            "valid_until": "2026-11-24",
+            "requested_delivery_date": "2026-11-24",
+            "shipping_address": "12 Market Road, Bengaluru, India",
+            "payment_terms": "DUE_ON_RECEIPT",
+            "notes": "Test quote",
+            "lines": [
+              {
+                "product_id": "163",
+                "quantity": "10",
+                "unit_price": "9818.00",
+                "description": "Test product"
+              }
+            ]
+          }
+    response:
+      status: 201
+      statusText: Created
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: ""
+  - name: default Response
+    description: >-
+      400 validation; 401 unauthenticated; 403 forbidden; 404 not found; 409
+      state/source/revision conflict; 415 JSON required; 500 server error; 503
+      dependency unavailable.
+
+      Exact business validation messages:
+
+      - Missing required field: Enter {Field label}.
+
+      - Overlength: {Field label} must be {limit} characters or fewer.
+
+      - Customer Code cannot be changed after creation.
+
+      - Customer Code may contain only letters, numbers and hyphens.
+
+      - Enter a valid Email Address.
+
+      - Enter a valid Phone Number.
+
+      - Enter Country.
+
+      - Country must be 80 characters or fewer.
+
+      - Select a valid Is Active value (T or F).
+
+      - Select valid Payment Terms.
+
+      - Amount Customer Owes Us is calculated and cannot be edited.
+
+      - Customer Code already exists. Enter a unique code.
+
+      - This document has changed. Refresh and try again.
+
+      - This action reference belongs to a different request.
+
+      - Enter {Field label}. / {Field label} must be {limit} characters or
+      fewer.
+
+      - Add at least one item line.
+
+      - Select a valid {Field label} available to your company.
+
+      - Selected {Customer / Item / Warehouse} is inactive. Select an active
+      record.
+
+      - Enter a valid {Date label} in YYYY-MM-DD format.
+
+      - {Date label} must be on or after {Earlier date label}.
+
+      - From Date must be on or before To Date.
+
+      - Line {n}: Select a valid line belonging to this document.
+
+      - Line {n}: Duplicate line identifier.
+
+      - Line {n}: Select an active Item available to your company.
+
+      - Line {n}: Enter Description. / Line {n}: Description must be 200
+      characters or fewer.
+
+      - Line {n}: Enter a positive whole Quantity with up to 9 digits.
+
+      - Line {n}: Enter Unit Price of 0 or more, with up to 10 whole digits and
+      2 decimal places.
+
+      - Line {n}: Warehouse must match the document Warehouse.
+
+      - Line {n}: Line Amount is calculated and cannot be edited.
+
+      - Document Total is calculated and cannot be edited.
+
+      - {Line Amount / Document Total} exceeds the allowed numeric limit.
+
+      - Use the available action to change Document Status.
+
+      - Only Draft documents can be edited.
+
+      - Only a saved Draft can be submitted.
+
+      - Only Submitted documents can move to Draft.
+
+      - Cannot move to Draft: this document is used as a source by {Document
+      number}.
+
+      - Only Draft documents with no downstream documents can be deleted.
+
+      - Selected source is no longer available. Refresh and select another
+      source, or leave Source blank.
+
+      - Cannot move to Draft: a payment has been recorded for this Invoice.
+
+      - Enter Payment Amount. / Enter a valid Payment Amount.
+
+      - Payment Amount must be greater than 0.
+
+      - Payment Amount can have at most 2 decimal places.
+
+      - Payment Amount exceeds the allowed numeric limit.
+
+      - Payment Amount cannot exceed Amount Due ({current amount due}).
+
+      - Enter Payment Reference.
+
+      - Payment Reference must be 50 characters or fewer.
+
+      - Enter Payment Date.
+
+      - Enter a valid Payment Date in YYYY-MM-DD format.
+
+      - Payment Date must be on or after Invoice Date.
+
+      - Payment Date cannot be in the future.
+
+      - Submit the Invoice before recording a payment.
+
+      - This Invoice is fully paid. No further payment can be recorded.
+
+      - Amount Due has changed to {current amount due}. Review the amount and
+      try again.
+
+      - {Field label} must match the source document.
+
+      - Source-linked lines cannot be added, changed or removed.
+
+      - {Date label} cannot be in the future.
+
+      - You do not have permission to perform this action.
+
+      - Invoice Total must be greater than 0.
+
+      - In Progress and Closed are updated by Logistics and cannot be changed
+      manually.
+
+      - Cannot move to Draft: this Order is assigned to a Logistics Trip.
+
+      - Cannot move to Draft: Order is In Progress or Closed.
+
+      - Select a Submitted, In Progress or Closed Order, or leave Source blank
+      for a standalone Invoice.
+
+      - Selected Order is already used by another Invoice.
+    request:
+      url: "{{baseUrl}}/sales/quotes"
+      method: POST
+      body:
+        type: json
+        data: |-
+          {
+            "customer_code": "CUST-0023",
+            "warehouse_id": "W01",
+            "quote_date": "2026-11-24",
+            "valid_until": "2026-11-24",
+            "requested_delivery_date": "2026-11-24",
+            "shipping_address": "12 Market Road, Bengaluru, India",
+            "payment_terms": "DUE_ON_RECEIPT",
+            "notes": "Test quote",
+            "lines": [
+              {
+                "product_id": "163",
+                "quantity": "10",
+                "unit_price": "9818.00",
+                "description": "Test product"
+              }
+            ]
+          }
+    response:
+      headers:
+        - name: Content-Type
+          value: application/json
+      body:
+        type: json
+        data: |-
+          {
+            "success": false,
+            "operation_id": "",
+            "current_version": "",
+            "result": "",
+            "error": {
+              "code": "",
+              "message": "",
+              "request_id": "",
+              "field": "",
+              "line_number": 0
+            }
+          }

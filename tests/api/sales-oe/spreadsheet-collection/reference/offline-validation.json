@@ -1,0 +1,14 @@
+{
+  "requests": 335,
+  "environments": 4,
+  "compiledScripts": 671,
+  "caseIDs": 118,
+  "originalValidationRows": 105,
+  "scenarioEntries": 333,
+  "apiCaseIDs": 90,
+  "externalServiceCaseIDs": 28,
+  "dependencyAndGateChecks": 367,
+  "exactArithmeticChecks": 8,
+  "liveNetwork": false,
+  "errors": []
+}

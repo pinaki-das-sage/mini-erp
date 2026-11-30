@@ -1,0 +1,12 @@
+{
+  "version": "1",
+  "name": "Sales and OE - Reviewed 118 Cases",
+  "type": "collection",
+  "ignore": [
+    ".git",
+    "node_modules",
+    "reports",
+    "reference",
+    "tools"
+  ]
+}

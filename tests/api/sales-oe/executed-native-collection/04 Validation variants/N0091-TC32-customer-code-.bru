@@ -1,0 +1,97 @@
+meta {
+  name: TC32 customer_code-""
+  type: http
+  seq: 91
+}
+
+post {
+  url: {{baseUrl}}/sales/customers
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const IDS=[32];const ENTRY="N0091";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(false&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{const payload=((()=>{const p=customerBody();const value="";if(value===undefined)delete p["customer_code"];else p["customer_code"]=value;return p;})());req.setBody(payload);set(ENTRY+'_sent',payload);}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[400].includes(res.getStatus())&&body&&body.success===false;
+  set("N0091",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+
+
+  if(matched){}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC32 customer_code-\"\" - expected HTTP and envelope",()=>{
+    expect([400]).to.include(res.getStatus());
+    expect(body.success).to.equal(false);
+    expect(body.result).to.equal(null);expect(body.error.code).to.be.a('string').and.not.empty;expect(body.error.message).to.be.a('string').and.not.empty;
+
+
+  });
+  if ([400].includes(res.getStatus()) && body && body.success === false) {
+  test('Caller cannot assign generated code',()=>expect(body.error.code).to.equal('VALIDATION_ERROR'));
+  }
+}
+
+docs {
+  TC32: Verify Customer required fields, formats and text limits
+  Preconditions: User has Customer Create permission.
+  Steps: 1. Submit separate requests with missing Customer ID, Name, Billing Address Line 1, City and Country. 2. Test Customer ID over 20 characters and invalid Customer ID characters. 3. Test Customer Name over 100 characters, Contact Name over 100, Email Address over 254 or invalid format, Phone Number over 25 or invalid format, Billing Address Line 1 over 150, Billing Address Line 2 over 150, City over 80, State / Province over 80, Postal Code over 20, Country over 80 and Notes over 500. 4. Submit an invalid Status. 5. Submit invalid Payment Terms. 6. Submit valid normal country-name text such as India without using a country code or predefined dropdown value. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently. Execute every Validation Data row for this Case ID as a separate reported iteration; reset fixture and mutate only the named field.
+  Expected: Each invalid request is rejected with the applicable field-specific required, format or length message. Invalid Status is rejected with: Select a valid Status. Invalid Payment Terms is rejected with: Select valid Payment Terms. No Customer is created and no value is silently truncated. Valid normal country-name text is accepted as free text and is not restricted to a country-code list. Exact valid boundaries must succeed; first invalid values reject with no truncation/partial save. See Validation Data for reproducible inputs.
+  Dependencies: C01; C12
+
+  Coverage: PARTIAL. Each dataset row is isolated. Shared document inputs exercised here for Quote only; Order/Invoice and hidden persistence evidence remain incomplete.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

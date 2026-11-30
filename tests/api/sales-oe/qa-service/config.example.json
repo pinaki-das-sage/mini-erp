@@ -1,0 +1,16 @@
+{
+  "enabled": false,
+  "host": "127.0.0.1",
+  "port": 8787,
+  "phpBinary": "/usr/bin/php",
+  "erpRoot": "/srv/mini-erp",
+  "expectedSchema": "MINIERP_QA_TEST",
+  "companyId": 7,
+  "actorId": "SET_DEDICATED_TEST_ADMIN_USER_ID",
+  "productId": "163",
+  "warehouseId": "W01",
+  "businessTimezone": "Asia/Kolkata",
+  "targetBaseUrl": "https://your-dedicated-test-server/public/api/v1",
+  "timeoutMs": 90000,
+  "stateDirectory": "./state"
+}

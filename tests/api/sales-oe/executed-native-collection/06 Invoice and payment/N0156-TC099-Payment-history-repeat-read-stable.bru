@@ -1,0 +1,92 @@
+meta {
+  name: TC099 Payment history repeat read stable
+  type: http
+  seq: 156
+}
+
+get {
+  url: {{baseUrl}}/sales/invoices/{{invoice_number}}/payments?page=1&page_size=100
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+}
+
+script:pre-request {
+  const IDS=[99];const ENTRY="N0156";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(true&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+  if(false)set("invoice_flow_TC018-payment-sequence",true);else if(get("invoice_flow_TC018-payment-sequence")!==true)reasons.push('earlier fixture/workflow step failed');
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[200].includes(res.getStatus())&&body&&body.success===true;
+  set("N0156",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+  if(!matched)set("invoice_flow_TC018-payment-sequence",false);
+
+  if(matched){}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC099 Payment history repeat read stable - expected HTTP and envelope",()=>{
+    expect([200]).to.include(res.getStatus());
+    expect(body.success).to.equal(true);
+    expect(body.error).to.equal(null);expect(body.result).to.not.equal(null);
+
+
+  });
+  if ([200].includes(res.getStatus()) && body && body.success === true) {
+  test('History stable',()=>expect(body.result.items).to.deep.equal(get('payment_history_snapshot')));
+  }
+}
+
+docs {
+  TC99: Verify Invoice payment history ordering and recording details
+  Preconditions: At least three committed payments, including two with equal created_at and distinct payment_number. Use enough records for page_size=2; freeze writes during paging. Sort direction and comparator must be approved (C09).
+  Steps: GET payment history with page=1&page_size=2, then every remaining page; repeat the complete read. Compare created_at direction and the approved payment_number tie-break comparator; reconcile concatenated pages to the fixture set. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Each record includes payment_number, payment_amount, payment_date, payment_reference, created_by and created_at. No duplicate/missing records across pages or changed order under unchanged data. Ordering direction and tie-break cannot be marked passed until C09 is resolved; no invented per-payment detail URL.
+  Dependencies: C01; C09; C12
+
+  Coverage: PARTIAL. Exact sort direction and equal-timestamp comparator remain C09.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

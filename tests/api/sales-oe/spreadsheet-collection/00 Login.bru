@@ -1,0 +1,111 @@
+meta {
+  name: 00 Login and initialize runtime
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Accept: application/json
+}
+
+body:json {
+  {
+    "company": "{{company}}",
+    "username": "{{username}}",
+    "password": "{{password}}"
+  }
+}
+
+script:pre-request {
+  bru.deleteVar('access_token');
+  bru.deleteVar('token_expires_at');
+  bru.setVar('suite_run_id',Date.now().toString(36)+Math.random().toString(36).slice(2));
+  try {
+  const read=(k)=>bru.hasVar(k)?bru.getVar(k):(bru.hasEnvVar(k)?bru.getEnvVar(k):undefined);
+  const save=(k,v)=>bru.setVar(k,v);
+  const need=(k)=>{const v=read(k);if(v===undefined||v===null||v==='')throw new Error('Blocked: run successful earlier step for '+k);return v;};
+  const base=String(read('baseUrl')||'').replace(/\/$/,'');
+  const today=String(read('business_date')||'2026-11-27');
+  const customer=()=>({customer_name:'QA-'+Date.now(),billing_address_line_1:'12 Market Road',city:'Bengaluru',country:'India',is_active:'T'});
+  const quote=()=>({customer_code:need('customer_code'),warehouse_id:String(read('warehouse_id')||'W01'),quote_date:today,payment_terms:'NET_30',notes:'Scripted endpoint test',lines:[{product_id:String(read('product_id')||'241'),quantity:'1',unit_price:'10.00',description:'Automation product'}]});
+  async function call(method,url,data){const headers={Authorization:'Bearer '+need('token'),Accept:'application/json'};if(data!==undefined)headers['Content-Type']='application/json';const response=await bru.sendRequest({method,url:base+url,headers,...(data===undefined?{}:{data}),timeout:30000,validateStatus:null});return {status:response.status,body:response.data};}
+  async function ok(method,url,data,status=200){const r=await call(method,url,data);if(r.status!==status||!r.body||r.body.success!==true)throw new Error('Fixture '+method+' '+url+' failed: HTTP '+r.status+' '+(r.body&&r.body.error?r.body.error.message:''));return r.body.result;}
+  async function submittedQuote(){let q=await ok('POST','/sales/quotes',quote(),201);q=await ok('POST','/sales/quotes/'+q.quote_number+'/submit',{expected_version:q.current_version});return q;}
+  async function submittedOrder(){const q=await submittedQuote();let o=await ok('POST','/sales/orders',{source_quote_number:q.quote_number,order_date:today},201);o=await ok('POST','/sales/orders/'+o.order_number+'/submit',{expected_version:o.current_version});return o;}
+  async function draftInvoice(){const o=await submittedOrder();let i;if(o.invoice_number)i=await ok('GET','/sales/invoices/'+o.invoice_number);else i=await ok('POST','/sales/invoices',{source_order_number:o.order_number},201);return i;}
+  if(!/^https?:\/\//.test(base))throw new Error('Set baseUrl to the full server API URL in the selected environment');
+  for(const k of ['token','customer_id','customer_code','quote_number','quote_version','quote_saved','order_number','order_version','order_saved','invoice_number','invoice_version','invoice_saved','payment_invoice'])bru.deleteVar(k);
+
+  } catch (e) {
+  const status=e&&e.response?e.response.status:(e?e.status:null);
+  const message=e&&e.response&&e.response.data&&e.response.data.error?e.response.data.error.message:(e&&e.message?e.message:String(e));
+  throw new Error("Login to Mini ERP: "+(status?'HTTP '+status+' ':'')+message);
+  }
+
+  // Additional spreadsheet scenario run bookkeeping (no business requests).
+  bru.setVar('additional_suite_run_id',Date.now().toString(36)+Math.random().toString(36).slice(2));
+  for(const key of ['additional_access_token','additional_auth_context','additional_token_expires_at'])bru.deleteVar(key);
+}
+
+script:post-response {
+  const b=res.getBody();
+  if(res.getStatus()===200&&b.success&&typeof b.result?.access_token==='string'){
+    bru.setVar('access_token',b.result.access_token);
+    bru.setVar('token_expires_at',Date.now()+Number(b.result.expires_in)*1000-60000);
+    bru.setVar('auth_context',JSON.stringify([bru.getEnvVar('baseUrl'),bru.getEnvVar('company'),bru.getEnvVar('username')]));
+  }
+  const read=(k)=>bru.hasVar(k)?bru.getVar(k):(bru.hasEnvVar(k)?bru.getEnvVar(k):undefined);
+  const save=(k,v)=>bru.setVar(k,v);
+  const need=(k)=>{const v=read(k);if(v===undefined||v===null||v==='')throw new Error('Blocked: run successful earlier step for '+k);return v;};
+  const base=String(read('baseUrl')||'').replace(/\/$/,'');
+  const today=String(read('business_date')||'2026-11-27');
+  const customer=()=>({customer_name:'QA-'+Date.now(),billing_address_line_1:'12 Market Road',city:'Bengaluru',country:'India',is_active:'T'});
+  const quote=()=>({customer_code:need('customer_code'),warehouse_id:String(read('warehouse_id')||'W01'),quote_date:today,payment_terms:'NET_30',notes:'Scripted endpoint test',lines:[{product_id:String(read('product_id')||'241'),quantity:'1',unit_price:'10.00',description:'Automation product'}]});
+  async function call(method,url,data){const headers={Authorization:'Bearer '+need('token'),Accept:'application/json'};if(data!==undefined)headers['Content-Type']='application/json';const response=await bru.sendRequest({method,url:base+url,headers,...(data===undefined?{}:{data}),timeout:30000,validateStatus:null});return {status:response.status,body:response.data};}
+  async function ok(method,url,data,status=200){const r=await call(method,url,data);if(r.status!==status||!r.body||r.body.success!==true)throw new Error('Fixture '+method+' '+url+' failed: HTTP '+r.status+' '+(r.body&&r.body.error?r.body.error.message:''));return r.body.result;}
+  async function submittedQuote(){let q=await ok('POST','/sales/quotes',quote(),201);q=await ok('POST','/sales/quotes/'+q.quote_number+'/submit',{expected_version:q.current_version});return q;}
+  async function submittedOrder(){const q=await submittedQuote();let o=await ok('POST','/sales/orders',{source_quote_number:q.quote_number,order_date:today},201);o=await ok('POST','/sales/orders/'+o.order_number+'/submit',{expected_version:o.current_version});return o;}
+  async function draftInvoice(){const o=await submittedOrder();let i;if(o.invoice_number)i=await ok('GET','/sales/invoices/'+o.invoice_number);else i=await ok('POST','/sales/invoices',{source_order_number:o.order_number},201);return i;}
+  const body=res.getBody();
+  if(res.getStatus()===200&&body.success)save('token',body.result.access_token);else{bru.deleteVar('token');bru.runner.stopExecution();}
+
+  // Reuse the existing successful Login for the additional scenarios.
+  const additionalSetting=(name)=>{
+    if(name==='business_date')name='additional_business_date';
+    if(name==='case_filter')name='additional_case_filter';
+    let value=typeof bru.hasVar==='function'&&bru.hasVar(name)?bru.getVar(name):bru.getEnvVar(name);
+    if((value===undefined||value===null||value==='')&&typeof bru.getSecretVar==='function')value=bru.getSecretVar(name);
+    if((value===undefined||value===null||value==='')&&typeof bru.getGlobalEnvVar==='function')value=bru.getGlobalEnvVar(name);
+    return value;
+  };
+  const additionalLogin=res.getBody();
+  if(res.getStatus()===200&&additionalLogin&&additionalLogin.success===true){
+    bru.setVar('additional_access_token',additionalLogin.result.access_token);
+    bru.setVar('additional_auth_context',JSON.stringify([additionalSetting('baseUrl'),additionalSetting('company'),additionalSetting('username')]));
+    const ttl=Number(additionalLogin.result.expires_in);
+    bru.setVar('additional_token_expires_at',Number.isFinite(ttl)&&ttl>0?Date.now()+Math.max(0,ttl-30)*1000:0);
+  }
+}
+
+tests {
+  test('Login issues a reusable token',()=>{
+    const b=res.getBody();
+    expect(res.getStatus()).to.equal(200);
+    expect(b.success).to.equal(true);
+    expect(typeof b.result?.access_token==='string'&&b.result.access_token.length>0).to.equal(true);
+    expect(b.result.token_type).to.equal('Bearer');
+    expect(Number.isInteger(b.result.expires_in)&&b.result.expires_in>0).to.equal(true);
+  });
+}
+
+docs {
+  Configure environment username and secret password. No Authorization header on login.
+  Runtime token capture and expiry are automatic. Individual case requests also log in when needed.
+}

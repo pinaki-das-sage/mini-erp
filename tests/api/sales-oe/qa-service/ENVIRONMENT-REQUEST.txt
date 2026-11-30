@@ -1,0 +1,20 @@
+Mini ERP Sales/OE automation environment request
+
+Purpose: run currently skipped spreadsheet scenarios with genuine execution evidence.
+
+Required from the ERP / database / Logistics administrators:
+1. A dedicated Oracle test schema whose name ends in _TEST, with reviewed shared, Sales, Inventory and Logistics migrations applied. The existing service does not create the database or invent missing module schemas.
+2. An ERP test deployment connected to that same schema; provide its API URL, server hostname/SSH alias and ERP directory. Supply credentials through the administrator's secure channel, not in a report.
+3. PHP 8.4+ with OCI8 and compatible Oracle Client, Node.js 20+, and installed ERP Composer dependencies.
+4. An active administrator in the test company, with its company ID and actor ID. Then provision four non-admin users: no Customer Create permission, read-only, no Payment Record permission, and no feature permissions. Supply a second test company and its scoped test user.
+5. Genuine active, inactive, unavailable and foreign-company Products and Warehouse/stock fixtures, using the Inventory owner's supported provisioning process.
+6. The Logistics source/API registration, migrations and real Trip assignment, dispatch, cancellation, delivery and reconciliation writers. Current source contains only SalesOrderProvider; it is not a full Logistics module.
+7. Owner decisions on whole-Order versus per-line fulfillment, fractional quantities, Invoice line immutability and retry outcomes where workbook expectations differ from the current API.
+
+Local package: outputs/Sales-OE-QA-Service
+Start with config.example.json and README.md after the environment exists.
+Use preflight.mjs to check local prerequisites; it does not certify Oracle connectivity, deployment or complete coverage.
+
+Acceptance: authenticate to the dedicated API as each test role, verify positive and denied controls, run real fixture scenarios, then rerun Mini ERP API UPDATE. SKIPPED/PARTIAL entries remain distinct from fully passed spreadsheet cases.
+
+Current status: user has no dedicated environment or Logistics source location. No deployment, database/account provisioning or real integration execution has been performed by this handoff.

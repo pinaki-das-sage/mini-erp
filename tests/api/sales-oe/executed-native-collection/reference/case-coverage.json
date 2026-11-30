@@ -1,0 +1,828 @@
+[
+  {
+    "case_id": 1,
+    "summary": "Verify that an authorized user can create a Customer with valid mandatory details",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 2,
+    "summary": "Verify that a duplicate Customer ID is rejected",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 3,
+    "summary": "Verify that Customer ID cannot be modified after creation",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 4,
+    "summary": "Verify that a user without Create permission cannot create a Customer",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 5,
+    "summary": "Verify that a Sales Quote can be created with valid header and multiple lines",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 6,
+    "summary": "Verify that a Sales Quote cannot be saved without at least one item line",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 7,
+    "summary": "Verify that a Sales Quote cannot be saved when Valid Until is earlier than Quote Date",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 8,
+    "summary": "Verify that a Sales Order can be created from an eligible Submitted Sales Quote",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 5,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 9,
+    "summary": "Verify that a Draft Sales Quote cannot be used as the Source of a Sales Order",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 10,
+    "summary": "Verify Sales Order submission succeeds when Inventory availability equals the requested quantity",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 11,
+    "summary": "Verify Sales Order submission is rejected when Inventory quantity is insufficient",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 12,
+    "summary": "Verify repeated Item lines are aggregated for the Inventory availability check",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 13,
+    "summary": "Verify Inventory service failure and reservation failure keep the Sales Order Draft",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 14,
+    "summary": "Verify concurrent Inventory availability change does not create a duplicate or partial reservation",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 15,
+    "summary": "Verify an eligible Sales Invoice can be created from a Submitted, In Progress or Closed Sales Order",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 18,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 16,
+    "summary": "Verify that a zero-total Sales Invoice cannot be submitted",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 17,
+    "summary": "Verify that submitting a Sales Invoice updates Payment Status, Amount Due and Customer balance",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 18,
+    "summary": "Verify partial payment, overpayment rejection and full payment of a Sales Invoice",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 17,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 19,
+    "summary": "Verify recalculation when the Quantity of an existing Draft line is updated",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 20,
+    "summary": "Verify recalculation when a line is removed from an editable standalone Draft",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 21,
+    "summary": "Verify that removing the last remaining line from a Draft is rejected",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 4,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 22,
+    "summary": "Verify blank Description is rejected independently on creation and update",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 23,
+    "summary": "Verify Quantity and Unit Price validation on document lines",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 20,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 24,
+    "summary": "Verify that a foreign saved line identifier is rejected",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 6,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 25,
+    "summary": "Verify that source-linked lines cannot be added, changed or removed",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 26,
+    "summary": "Verify that line changes on a Submitted document are rejected",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 27,
+    "summary": "Verify that a stale Draft update cannot overwrite a newer Draft update",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 5,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 28,
+    "summary": "Verify that a read-only user can list and open OE records",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 29,
+    "summary": "Verify that a read-only user cannot update or submit a Draft",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 30,
+    "summary": "Verify that a user without payment permission cannot record a payment",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 31,
+    "summary": "Verify that roles do not grant OE access without an explicit admin grant",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 32,
+    "summary": "Verify Customer required fields, formats and text limits",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 40,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 33,
+    "summary": "Verify Customer defaults and calculated balance protection",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 34,
+    "summary": "Verify Customer deactivation, reactivation and selection behavior",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 4,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 35,
+    "summary": "Verify payments remain allowed after Customer deactivation",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 36,
+    "summary": "Verify Customer search and Active/Inactive filters",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 37,
+    "summary": "Verify an eligible Quote Draft can be submitted and returned to Draft",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 11,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 38,
+    "summary": "Verify a Submitted Quote cannot return to Draft when used by an Order",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 6,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 39,
+    "summary": "Verify Shipping Address defaults from the Customer and can be edited on a standalone Order",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 40,
+    "summary": "Verify standalone Sales Order creation and Inventory-gated submission",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 41,
+    "summary": "Verify Invoice Source eligibility rejects a Draft Order",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 42,
+    "summary": "Verify source eligibility is rechecked on save",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 6,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 43,
+    "summary": "Verify concurrent requests cannot reserve the same source",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 44,
+    "summary": "Verify deleting a downstream Draft releases its source reservation",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 7,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 45,
+    "summary": "Verify Draft deletion is blocked when referenced downstream",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 46,
+    "summary": "Verify document numbers are generated, read-only and never reused",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 47,
+    "summary": "Verify direct Document Status update is rejected",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 4,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 48,
+    "summary": "Verify admin-only Sales Order return to Draft and all blocking conditions",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 18,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 49,
+    "summary": "Verify Submitted Sales Order deletion rules and Inventory reservation release",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 50,
+    "summary": "Verify unpaid Invoice can return to Draft and be resubmitted",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 12,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 51,
+    "summary": "Verify Invoice with any payment cannot return to Draft",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 52,
+    "summary": "Verify Inventory reservation retry and reconciliation do not duplicate stock effects",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 53,
+    "summary": "Verify document and payment date format and sequence validation",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 54,
+    "summary": "Verify missing, inactive or unavailable Item is rejected",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 55,
+    "summary": "Verify Description length and line Warehouse validation",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 4,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 56,
+    "summary": "Verify caller cannot edit Line Amount or Document Total",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 6,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 57,
+    "summary": "Verify calculated Line Amount and Document Total capacity limits",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 58,
+    "summary": "Verify half-up rounding and read response line structure",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 3,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 59,
+    "summary": "Verify Payment Amount and Payment Reference validation",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 139,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 60,
+    "summary": "Verify simultaneous payments cannot overpay an Invoice",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 61,
+    "summary": "Verify payment records are read-only and cannot be deleted",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 62,
+    "summary": "Verify All Documents combined filters and invalid date range",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 63,
+    "summary": "Verify lookup references are active, available and company-scoped",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 64,
+    "summary": "Verify changing or clearing Source updates copied data and reservations atomically",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 65,
+    "summary": "Verify the full payment sequence for an Invoice linked to a Sales Order",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 17,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 66,
+    "summary": "Verify document text-length limits",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 28,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 67,
+    "summary": "Verify default document dates, Customer Payment Terms and non-Draft Order edit protection",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 68,
+    "summary": "Verify Invoice Due Date defaults from Payment Terms",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 69,
+    "summary": "Verify read responses and available actions across Quote, Order and Invoice lifecycle states",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 70,
+    "summary": "Verify that a new item line can be added to an editable standalone Draft",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 71,
+    "summary": "Verify that an authorized user can update editable Customer details",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 3,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 72,
+    "summary": "Verify that a Customer cannot be deleted and must be deactivated instead",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 73,
+    "summary": "Verify that Invoice Payment Status, Total Paid and Amount Due cannot be edited directly",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 3,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 74,
+    "summary": "Verify the first Logistics assignment sets the processing timestamp once",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 75,
+    "summary": "Verify authoritative Logistics history survives cancellation and replacement",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 76,
+    "summary": "Verify Sales Order becomes Closed only when every line is covered and all covering Trips are Delivered",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 77,
+    "summary": "Verify OE user cannot manually set Sales Order to In Progress or Closed",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 78,
+    "summary": "Verify unauthorized Logistics caller cannot update Order-line Trip data or integration-driven Order status",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 79,
+    "summary": "Verify one Logistics update recalculates the complete Sales Order status",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 80,
+    "summary": "Verify repeated Logistics events are idempotent for Order-line assignments",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 81,
+    "summary": "Verify missed or out-of-order Logistics events reconcile Order status without incorrect regression",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 82,
+    "summary": "Verify Invoice Source lookup returns only eligible unused Sales Orders",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 83,
+    "summary": "Verify an Order already used or reserved by another Invoice cannot be reused as Invoice Source",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 84,
+    "summary": "Verify Logistics assignment cannot race admin return-to-Draft or Sales Order deletion",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 85,
+    "summary": "Verify Invoice Source is checked again when the Invoice is submitted",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 86,
+    "summary": "Verify that free-text values are trimmed before required and length validation",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 87,
+    "summary": "Verify Source cannot be changed or cleared after Order or Invoice submission",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 88,
+    "summary": "Verify a new unsaved Quote, Order or Invoice cannot be submitted directly",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 3,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 89,
+    "summary": "Verify that reusing a payment action reference with different details is rejected",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 14,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 90,
+    "summary": "Verify that a Submitted Invoice cannot be deleted in any payment state",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 91,
+    "summary": "Verify that saving or submitting a Sales Quote does not check or reserve Inventory",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 92,
+    "summary": "Verify Customer changes update current Customer details but preserve transaction address and Payment Terms",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 93,
+    "summary": "Verify company context comes from the authenticated request and cannot be overridden by caller input",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 94,
+    "summary": "Verify Postal Code keeps leading zeros",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 3,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 95,
+    "summary": "Verify Payment Numbers are unique, read-only and never reused",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 13,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 96,
+    "summary": "Verify copied document lines keep source-line lineage",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 97,
+    "summary": "Verify the complete document VERSION lifecycle",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 4,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 98,
+    "summary": "Verify Logistics reassignment replaces the whole-line Trip and preserves processing history",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 99,
+    "summary": "Verify Invoice payment history ordering and recording details",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 100,
+    "summary": "Verify missing invalid and expired credentials",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 101,
+    "summary": "Verify identical payment replay",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 11,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 102,
+    "summary": "Verify concurrent identical payment requests",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 103,
+    "summary": "Verify payment racing return to Draft",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 104,
+    "summary": "Verify customer balance across several Invoices",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 105,
+    "summary": "Verify inventory committed before OE persistence fails",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 106,
+    "summary": "Verify malformed requests and wrong field types",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 3,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 107,
+    "summary": "Verify invalid deleted and inaccessible identifiers",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 2,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 108,
+    "summary": "Verify collection omission null and replacement",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 109,
+    "summary": "Verify duplicate saved line identity",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 4,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 110,
+    "summary": "Verify exact fractional Inventory aggregation",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 111,
+    "summary": "Verify references change after Draft save",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 112,
+    "summary": "Verify authorized integration with an invalid target",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 113,
+    "summary": "Verify concurrent Logistics changes on different lines",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 114,
+    "summary": "Verify late event from a replaced Trip",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 115,
+    "summary": "Verify repeated and concurrent workflow actions",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 116,
+    "summary": "Verify pagination and equal sort values",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 117,
+    "summary": "Verify business date and calendar boundaries",
+    "coverage": "BLOCKED",
+    "requests": 1,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  },
+  {
+    "case_id": 118,
+    "summary": "Verify exact valid maxima and aggregate overflow",
+    "coverage": "PARTIAL_API_AUTOMATION",
+    "requests": 8,
+    "limitations": "Partial coverage only. All document-type variants, permission variants and external consistency checks must be assessed against the workbook; endpoint HTTP success is insufficient."
+  }
+]

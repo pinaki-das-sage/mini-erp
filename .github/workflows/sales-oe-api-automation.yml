@@ -1,0 +1,34 @@
+name: Sales and OE API automation
+on:
+  push:
+    paths:
+      - 'tests/api/sales-oe/**'
+      - '.github/workflows/sales-oe-api-automation.yml'
+  pull_request:
+    paths:
+      - 'tests/api/sales-oe/**'
+      - '.github/workflows/sales-oe-api-automation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-automation:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/api/sales-oe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/api/sales-oe/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run validate
+      - run: npm test
+      - name: Publish supplied execution evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: sales-oe-spreadsheet-execution-results
+          path: tests/api/sales-oe/results/latest/

@@ -1,0 +1,139 @@
+[
+  {
+    "case_id": 3,
+    "variant": "",
+    "checks": 7,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 5,
+    "variant": "",
+    "checks": 12,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 6,
+    "variant": "",
+    "checks": 7,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 7,
+    "variant": "",
+    "checks": 7,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 9,
+    "variant": "",
+    "checks": 13,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 20,
+    "variant": "",
+    "checks": 14,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 21,
+    "variant": "",
+    "checks": 10,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 24,
+    "variant": "",
+    "checks": 15,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 27,
+    "variant": "",
+    "checks": 16,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 33,
+    "variant": "",
+    "checks": 10,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 37,
+    "variant": "",
+    "checks": 20,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 38,
+    "variant": "",
+    "checks": 18,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 42,
+    "variant": "",
+    "checks": 16,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 43,
+    "variant": "",
+    "checks": 12,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 44,
+    "variant": "",
+    "checks": 18,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 71,
+    "variant": "",
+    "checks": 18,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 94,
+    "variant": "",
+    "checks": 7,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 109,
+    "variant": "",
+    "checks": 18,
+    "injected_failure": false,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 5,
+    "variant": "",
+    "checks": 5,
+    "injected_failure": true,
+    "expected_outcome_verified": true
+  },
+  {
+    "case_id": 10,
+    "missing_adapter_skip_verified": true
+  }
+]

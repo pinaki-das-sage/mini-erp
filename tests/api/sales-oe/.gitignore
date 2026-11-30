@@ -1,0 +1,7 @@
+node_modules/
+qa-service/config.local.json
+qa-service/state/
+.env
+.env.*
+*.log
+private/

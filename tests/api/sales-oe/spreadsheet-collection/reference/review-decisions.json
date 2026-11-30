@@ -1,0 +1,93 @@
+[
+  {
+    "Reference": "C01",
+    "Affected global Case IDs": "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118",
+    "Status": "Needs confirmation",
+    "Issue": "openapi.yaml contains unresolved <<<<<<< / ======= / >>>>>>> merge markers.",
+    "Required confirmation": "Use agreed method/path/schema details only. Resolve branch choices before automated schema validation. Project file remains unchanged."
+  },
+  {
+    "Reference": "C02",
+    "Affected global Case IDs": "5, 19, 23, 57, 58, 110, 118",
+    "Status": "Needs confirmation",
+    "Issue": "v8 permits 9 whole + 3 decimal Quantity; SalesQuantity in OpenAPI accepts whole-number strings only.",
+    "Required confirmation": "Keep the v8 decimal scenarios and QA-requested rounding/aggregation assertions as requirement tests; do not substitute integers to make them pass."
+  },
+  {
+    "Reference": "C03",
+    "Affected global Case IDs": "15, 18, 41, 42, 50, 64, 65, 68, 82, 83, 85, 87, 96, 104, 108, 115",
+    "Status": "Needs confirmation",
+    "Issue": "Invoice contract branches disagree: optional Source and standalone lines versus required immutable Submitted-Order Source. EligibleOrderSummary also permits Submitted only.",
+    "Required confirmation": "Retain reviewed standalone/linked scenarios. Confirm source eligibility, replacement, Invoice payload shape and InvoiceActionRequest definition."
+  },
+  {
+    "Reference": "C04",
+    "Affected global Case IDs": "48, 49, 84",
+    "Status": "Needs confirmation",
+    "Issue": "v8 permits eligible Submitted Order deletion; OpenAPI delete description says Draft only. Permanent history / admin-only requirements are not consistently specified.",
+    "Required confirmation": "Test current assignment, Invoice reference, and prior-history/no-current-assignment as separate fixtures; do not invent the prior-history outcome."
+  },
+  {
+    "Reference": "C05",
+    "Affected global Case IDs": "74, 75, 76, 79, 80, 81, 84, 98, 112, 113, 114",
+    "Status": "Needs confirmation",
+    "Issue": "v8 has per-line assignments and mixed statuses; OpenAPI OrderTripFields says all lines share one current Trip. No Logistics callback operation is documented.",
+    "Required confirmation": "Keep integration scenarios as planned; confirm callback URL/body/auth, event identity and line-versus-whole-Order assignment contract."
+  },
+  {
+    "Reference": "C06",
+    "Affected global Case IDs": "79, 81, 114",
+    "Status": "Needs confirmation",
+    "Issue": "Original case 81 asserts Closed is terminal; v8 describes recalculation after cancellation without an explicit terminal exception.",
+    "Required confirmation": "Approve Closed callback transition policy. Stale replaced-Trip events must not overwrite current state; genuine authoritative correction is a separate variant."
+  },
+  {
+    "Reference": "C07",
+    "Affected global Case IDs": "13, 48, 49, 52, 105",
+    "Status": "Needs confirmation",
+    "Issue": "Inventory timeout/recovery deadlines and externally observable pending actions are not fully specified.",
+    "Required confirmation": "Distinguish confirmed rejection from timeout after commit; confirm reconciliation SLA, allowed retry identity and reservation-release recovery before execution."
+  },
+  {
+    "Reference": "C08",
+    "Affected global Case IDs": "27, 89, 95, 97, 101, 102, 103, 115",
+    "Status": "Needs confirmation",
+    "Issue": "action_reference is defined for payments and one Invoice branch, but scope, replay status, concurrency and version precedence are not fully specified. Quote/Order action schemas disallow it.",
+    "Required confirmation": "Use expected_version in JSON and current_version in reads. Confirm replay identity scope and exact replay response. Never send unsupported action_reference to Quote/Order actions."
+  },
+  {
+    "Reference": "C09",
+    "Affected global Case IDs": "99, 116",
+    "Status": "Needs confirmation",
+    "Issue": "PaymentHistory documents page/page_size and created_at/payment_number, but no sort direction or tie-break comparator.",
+    "Required confirmation": "Confirm created_at ascending/descending and numeric versus lexical Payment Number comparator before ordering assertions are executable."
+  },
+  {
+    "Reference": "C10",
+    "Affected global Case IDs": "53, 68, 117",
+    "Status": "Needs confirmation",
+    "Issue": "Configured business timezone and calendar-day versus business-day addition are not explicit. Invoice due_date says +0/15/30 days.",
+    "Required confirmation": "Confirm timezone and day-count convention; freeze the business clock for boundary tests."
+  },
+  {
+    "Reference": "C11",
+    "Affected global Case IDs": "20, 21, 22, 25, 27, 64, 108",
+    "Status": "Needs confirmation",
+    "Issue": "QuoteUpdateRequest allows omitted lines to retain saved lines; OrderUpdateRequest requires lines; Invoice branches disagree. v8 says intended line collection is explicit.",
+    "Required confirmation": "Case 108 tests each type separately; null/empty must never delete saved lines. Confirm Quote omission behavior against v8 and Invoice branch."
+  },
+  {
+    "Reference": "C12",
+    "Affected global Case IDs": "1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118",
+    "Status": "Needs confirmation",
+    "Issue": "ErrorResponse defines error.code as an unrestricted string; no complete business-code enumeration exists. Stale errors declare current_version null.",
+    "Required confirmation": "Assert documented HTTP class, exact business message, error.field/error.line_number when returned, and no side effects. Confirm exact codes and version-on-conflict placement; GET authoritative current_version instead of inventing an error field."
+  },
+  {
+    "Reference": "C13",
+    "Affected global Case IDs": "10, 16, 17, 37, 40, 48, 69, 88, 100, 111",
+    "Status": "Needs confirmation",
+    "Issue": "Only some workflow permission keys are explicit; full Create/Read/Update/Delete/Payment key registration is not in OpenAPI.",
+    "Required confirmation": "Use action-based matrix and /auth/me permissions to obtain registered keys. Confirm admin-only Return to Draft policy separately."
+  }
+]

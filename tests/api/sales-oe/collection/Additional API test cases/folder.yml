@@ -1,0 +1,6 @@
+info:
+  name: Additional API test cases
+  type: folder
+  seq: 7
+request:
+  auth: inherit

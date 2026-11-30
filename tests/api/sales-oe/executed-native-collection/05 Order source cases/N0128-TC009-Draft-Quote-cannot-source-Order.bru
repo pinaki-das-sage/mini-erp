@@ -1,0 +1,121 @@
+meta {
+  name: TC009 Draft Quote cannot source Order
+  type: http
+  seq: 128
+}
+
+post {
+  url: {{baseUrl}}/sales/orders
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const IDS=[38,42,44,8,9];const ENTRY="N0128";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(false&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+  if(false)set("source_ok",true);else if(get("source_ok")!==true)reasons.push('earlier fixture/workflow step failed');
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{const payload=(({source_quote_number:get('quote_number'),order_date:get('business_date')}));req.setBody(payload);set(ENTRY+'_sent',payload);}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[409].includes(res.getStatus())&&body&&body.success===false;
+  set("N0128",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+  if(!matched)set("source_ok",false);
+
+  if(matched){}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC009 Draft Quote cannot source Order - expected HTTP and envelope",()=>{
+    expect([409]).to.include(res.getStatus());
+    expect(body.success).to.equal(false);
+    expect(body.result).to.equal(null);expect(body.error.code).to.be.a('string').and.not.empty;expect(body.error.message).to.be.a('string').and.not.empty;
+
+
+  });
+  if ([409].includes(res.getStatus()) && body && body.success === false) {
+
+  }
+}
+
+docs {
+  TC38: Verify a Submitted Quote cannot return to Draft when used by an Order
+  Preconditions: A Submitted Quote is the Source of an existing Draft Order.
+  Steps: 1. Attempt Move to Draft on Quote. 2. Retrieve Quote and Order. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Request is rejected with: Cannot move to Draft: this document is used as a source by {Sales Order Number}. Both records remain unchanged.
+  Dependencies: C01; C12
+
+  TC42: Verify source eligibility is rechecked on save
+  Preconditions: User selected an eligible Submitted Quote for an Order or an eligible Submitted, In Progress or Closed Order for an Invoice, but another downstream Draft reserves that source before save.
+  Steps: 1. Submit the downstream Draft create/save request using the now-reserved source. 2. Refresh the eligible-source lookup. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Request is rejected with: Selected source is no longer available. Refresh and select another source, or leave Source blank. No duplicate downstream document or reservation is created.
+  Dependencies: C01; C03; C12
+
+  TC44: Verify deleting a downstream Draft releases its source reservation
+  Preconditions: An eligible downstream Draft reserves a source and has no downstream usage. User has Delete permission.
+  Steps: 1. Delete the Draft using eligible-Draft API. 2. Refresh eligible-source lookup. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Draft is deleted and source becomes eligible again atomically. Source record remains unchanged.
+  Dependencies: C01; C12
+
+  TC8: Verify that a Sales Order can be created from an eligible Submitted Sales Quote
+  Preconditions: User has Sales Order Create permission. A Sales Quote exists in Submitted status and is eligible to be used as a Source.
+  Steps: 1. Start Sales Order creation. 2. Select the Submitted Sales Quote as Source. 3. Submit the create request. 4. Retrieve the created Sales Order. 5. Compare Customer, Warehouse and lines with the source Quote. 6. Attempt to modify source-derived values. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Sales Order is created successfully in Draft status. Customer, Warehouse and all lines are copied from the source Quote. Source Quote Number is retained. Source-derived fields and lines are read-only and cannot be changed independently on the Order.
+  Dependencies: C01; C12
+
+  TC9: Verify that a Draft Sales Quote cannot be used as the Source of a Sales Order
+  Preconditions: User has Sales Order Create permission. A valid Sales Quote exists in Draft status.
+  Steps: 1. Create or retrieve a Sales Quote in Draft status. 2. Note the Quote Number. 3. Send a Sales Order create request using the Draft Quote Number as Source. 4. Submit the API request. 5. Search for the proposed Sales Order. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Request is rejected because only an eligible Submitted Sales Quote can be used as Source. No Sales Order is created. The Draft Quote remains unchanged and is not reserved or marked as used.
+  Dependencies: C01; C12
+
+  Coverage: PARTIAL.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

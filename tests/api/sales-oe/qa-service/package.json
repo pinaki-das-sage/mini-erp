@@ -1,0 +1,8 @@
+{
+  "name": "sales-oe-qa-fixtures",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Isolated Mini ERP fixture orchestration; never a production API",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.mjs", "test": "node --test test/*.test.mjs" }
+}

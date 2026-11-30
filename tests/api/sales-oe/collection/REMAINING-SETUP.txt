@@ -1,0 +1,152 @@
+Remaining setup for the additional scenarios
+
+Restricted-user accounts and second test company: user confirmed these do not exist. Have the application administrator create them. The public API has no user/role/company provisioning operation. Enter passwords in Bruno Secrets.
+
+QA service: harness_url and harness_token must point to a deployed service connected to an isolated test ERP/Oracle schema. The bundled service is partial and not Oracle-verified. Missing Logistics writers/clock hooks cannot be enabled by assigning dummy environment values.
+
+Other records: supply genuine inactive/unavailable/foreign Products and reference data where listed. API-reachable Submitted Order/Invoice records are now created automatically in revised tests.
+
+Settings below are blank or placeholders in the saved environment file. Secrets might be present in Bruno local secret storage; they were not read. No credentials are included.
+
+Additional API test cases/TC004-scenario.yml
+  no_create_username, no_create_password
+
+QA-dependent test definitions/TC010-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC011-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC012-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC013-scenario.yml
+  harness_url, harness_token, recovery_sla_ms
+
+QA-dependent test definitions/TC014-scenario.yml
+  harness_url, harness_token
+
+Additional API test cases/TC028-scenario.yml
+  read_only_username, read_only_password
+
+Additional API test cases/TC029-scenario.yml
+  read_only_username, read_only_password
+
+Additional API test cases/TC030-scenario.yml
+  no_payment_username, no_payment_password
+
+Additional API test cases/TC031-scenario.yml
+  no_grants_username, no_grants_password
+
+QA-dependent test definitions/TC040-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC045-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC049-scenario.yml
+  harness_url, harness_token, recovery_sla_ms
+
+QA-dependent test definitions/TC052-scenario.yml
+  harness_url, harness_token, recovery_sla_ms
+
+Additional API test cases/TC053-date-02.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-03.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-04.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-05.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-06.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-07.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-08.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-09.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-10.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-11.yml
+  harness_url, harness_token
+
+Additional API test cases/TC053-date-12.yml
+  harness_url, harness_token
+
+Additional API test cases/TC054-scenario.yml
+  missing_product_id, inactive_product_id, unavailable_product_id
+
+Additional API test cases/TC063-scenario.yml
+  reference_probe_paths, forbidden_reference_values, foreign_customer_code, foreign_product_id
+
+QA-dependent test definitions/TC064-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC074-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC075-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC076-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC078-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC079-scenario.yml
+  harness_url, harness_token, closed_correction_status
+
+QA-dependent test definitions/TC080-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC081-scenario.yml
+  harness_url, harness_token, closed_correction_status
+
+QA-dependent test definitions/TC084-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC085-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC091-scenario.yml
+  harness_url, harness_token
+
+Additional API test cases/TC093-scenario.yml
+  company_b_username, company_b_password, company_b_id, company_b_company
+
+QA-dependent test definitions/TC098-scenario.yml
+  harness_url, harness_token
+
+Additional API test cases/TC102-scenario.yml
+  concurrent_replay_statuses
+
+QA-dependent test definitions/TC105-scenario.yml
+  harness_url, harness_token, recovery_sla_ms
+
+QA-dependent test definitions/TC110-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC112-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC113-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC114-scenario.yml
+  harness_url, harness_token
+
+QA-dependent test definitions/TC117-scenario.yml
+  harness_url, harness_token
+
+A skipped request means no scenario execution evidence. PARTIAL means authored checks ran but the full spreadsheet case is not covered. Neither is a fully passed spreadsheet case.

@@ -1,0 +1,21 @@
+{
+  "completed_at": "2026-11-30T08:05:32.361Z",
+  "source_workbook": "Sales and OE - Reviewed Test Cases-118.xlsx",
+  "source_workbook_sha256": "f79f7ddbc91e41863dcf2604c48b86712d571f2e3a0891f37fe061acd430a0d0",
+  "source_report_sha256": "620d50b0c8ce94e5cd5413d27a2b21698a2e5ba7f91ed01b870c308575e1b680",
+  "request_counts": {
+    "PASSED": 368,
+    "FAILED": 1,
+    "SKIPPED": 63
+  },
+  "case_counts": {
+    "CHECKS_PASSED": 52,
+    "SKIPPED": 63,
+    "FAILED": 1,
+    "NOT_RUN": 2
+  },
+  "total_cases": 118,
+  "all_spreadsheet_cases_fully_verified": false,
+  "unmapped_failures": [],
+  "note": "Request passes, skipped cases, partial checks and full spreadsheet coverage are distinct. No raw authorization headers, Login response tokens or passwords are retained."
+}

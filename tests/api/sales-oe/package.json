@@ -1,0 +1,13 @@
+{
+  "name": "mini-erp-sales-oe-api-tests",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.cjs qa-service/test/*.test.mjs",
+    "validate": "node scripts/validate.cjs",
+    "report": "node scripts/report.cjs"
+  },
+  "devDependencies": {
+    "@usebruno/lang": "0.42.0",
+    "yaml": "2.9.1"
+  }
+}

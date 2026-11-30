@@ -1,0 +1,19 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {normalize,matrix}=require('../scripts/report.cjs');
+test('report sanitizer excludes Login credentials, token responses and authorization headers',()=>{
+ const result=normalize({runCompletionTime:'2026-11-30T08:05:32Z',results:[{results:[{path:'Setup/Login',status:'completed',request:{headers:{Authorization:'Bearer private'},data:{password:'private'}},response:{status:200,data:{result:{access_token:'private'}}},testResults:[]}]}]});
+ assert(!JSON.stringify(result).includes('private'));assert.equal(result.requests[0].state,'PASSED');
+});
+test('failed assertions remain failures even when the outer probe returned HTTP 200',()=>{
+ const r=normalize({results:[{results:[{path:'TC019-scenario',status:'completed',response:{status:200},testResults:[{description:'TC019 rejection',status:'fail',error:'wrong business result'}]}]}]});assert.equal(r.requests[0].state,'FAILED');assert.deepEqual(r.requests[0].case_ids,[19]);
+});
+test('all cases receive results and missing evidence never becomes a pass',()=>{
+ const source={cases:[{'Test Case Identifier':'1',Summary:'One'},{'Test Case Identifier':'2',Summary:'Two'},{'Test Case Identifier':'3',Summary:'Three'}]};
+ const rows=matrix(source,{requests:[{case_ids:[1],state:'PASSED',path:'TC001',tests:[]},{case_ids:[2],state:'SKIPPED',path:'TC002',tests:[]}]},{entries:[]});
+ assert.deepEqual(rows.map(r=>r.execution_result),['CHECKS_PASSED','SKIPPED','NOT_RUN']);assert(rows.every(r=>!r.fully_verified));
+});
+test('one failed step fails its case while mixed skipped/passed variants stay partial',()=>{
+ const source={cases:[{'Test Case Identifier':'48',Summary:'Return'},{'Test Case Identifier':'53',Summary:'Dates'}]};
+ const make=(id,state)=>({case_ids:[id],state,path:'TC'+id,tests:[]});
+ const rows=matrix(source,{requests:[make(48,'PASSED'),make(48,'FAILED'),make(53,'PASSED'),make(53,'SKIPPED')]},{entries:[]});assert.deepEqual(rows.map(r=>r.execution_result),['FAILED','PARTIAL_EXECUTION']);
+});

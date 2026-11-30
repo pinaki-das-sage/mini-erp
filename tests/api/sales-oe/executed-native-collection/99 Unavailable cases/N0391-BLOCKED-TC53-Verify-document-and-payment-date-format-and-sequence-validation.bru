@@ -1,0 +1,92 @@
+meta {
+  name: BLOCKED TC53 Verify document and payment date format and sequence validation
+  type: http
+  seq: 391
+}
+
+get {
+  url: {{baseUrl}}/auth/me
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+}
+
+script:pre-request {
+  const IDS=[53];const ENTRY="N0391";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(false&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{console.warn("TC53 needs additional role/source/clock/Inventory/Logistics fixture or a reviewed API contract. This batch does not implement full coverage of this case. See source preconditions and Review Decisions.");set("blocked_case_53",{status:'BLOCKED',reason:"TC53 needs additional role/source/clock/Inventory/Logistics fixture or a reviewed API contract. This batch does not implement full coverage of this case. See source preconditions and Review Decisions."});bru.runner.skipRequest();}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[200].includes(res.getStatus())&&body&&body.success===true;
+  set("N0391",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+
+
+  if(matched){}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("BLOCKED TC53 Verify document and payment date format and sequence validation - expected HTTP and envelope",()=>{
+    expect([200]).to.include(res.getStatus());
+    expect(body.success).to.equal(true);
+    expect(body.error).to.equal(null);expect(body.result).to.not.equal(null);
+
+
+  });
+  if ([200].includes(res.getStatus()) && body && body.success === true) {
+
+  }
+}
+
+docs {
+  TC53: Verify document and payment date format and sequence validation
+  Preconditions: User can create or update Quotes, Orders and Invoices and can record payments.
+  Steps: 1. Use a date that is not in YYYY-MM-DD format. 2. Set Order Date before the linked Quote Date. 3. Set Requested Delivery Date before Order Date. 4. Set Invoice Date before the linked Order Date. 5. Set Due Date before Invoice Date. 6. Set Payment Date before Invoice Date. 7. Set Payment Date in the future. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently. Execute every Validation Data row for this Case ID as a separate reported iteration; reset fixture and mutate only the named field.
+  Expected: Each invalid request is rejected with the applicable date-format, on-or-after or future-date message. Requested Delivery Date before Order Date is rejected with: Requested Delivery Date must be on or after Order Date. No document data, source reservation, Inventory reservation, status, payment or Customer balance change is saved. Exact valid boundaries must succeed; first invalid values reject with no truncation/partial save. See Validation Data for reproducible inputs.
+  Dependencies: C01; C10; C12
+
+  Coverage: BLOCKED. TC53 needs additional role/source/clock/Inventory/Logistics fixture or a reviewed API contract. This batch does not implement full coverage of this case. See source preconditions and Review Decisions.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

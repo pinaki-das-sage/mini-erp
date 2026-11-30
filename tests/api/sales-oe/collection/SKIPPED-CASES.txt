@@ -1,0 +1,14 @@
+Intentional skip policy requested by user
+
+TC019-scenario-quote: Fractional quantities are required by this scenario; the deployed API accepts whole-number quantities only.
+TC019-scenario-order: The source Quote needs fractional quantities, which the deployed API rejects.
+TC019-scenario-invoice: The source Quote needs fractional quantities, which the deployed API rejects.
+TC039-scenario: Standalone Order creation and editable inherited shipping address are not supported by the current API.
+TC057-scenario-invoice: This capacity scenario requires caller-supplied Invoice lines; the API only creates Invoices from validated Orders.
+TC108-scenario-invoice: Invoice line replacement is not supported; Invoice lines are inherited and read-only.
+
+Missing accounts, Product/reference fixtures, policy settings and QA/Logistics services also remain skipped, with their exact missing-setting reason.
+
+Runnable API failures, including Draft Order deletion returning DATABASE_ERROR, still fail. No response/error is automatically converted to a pass. PARTIAL and SKIPPED entries do not certify full spreadsheet coverage.
+
+To retry the six unsupported scenarios after backend changes, set additional_include_unsupported_cases=true, run Login first and rerun. Their original assertions remain intact.

@@ -1,0 +1,12 @@
+Open this folder in Bruno using Open Collection.
+
+All 118 workbook cases have definitions. Full runnable coverage is not available:
+90 case IDs have API checks; 28 need the unavailable QA fixture service.
+Other cases need role/data fixtures. See CASE-SUMMARY.csv and README.md.
+
+Choose Mohan - API fixtures for Order-backed Invoice setup. Set your credentials
+and verify company, business_date, product_id and warehouse_id. Start with
+case_filter=6,7,37,38, then select Login, Cases and Coverage gate in order.
+Use one iteration and parallel execution off. Tests perform the actual API calls.
+
+No live tests were run. Offline verification is documented in VALIDATION.md.

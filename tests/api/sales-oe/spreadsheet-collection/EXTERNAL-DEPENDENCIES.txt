@@ -1,0 +1,31 @@
+Cases requiring a QA fixture service (currently unavailable):
+TC010 — Verify Sales Order submission succeeds when Inventory availability equals the requested quantity
+TC011 — Verify Sales Order submission is rejected when Inventory quantity is insufficient
+TC012 — Verify repeated Item lines are aggregated for the Inventory availability check
+TC013 — Verify Inventory service failure and reservation failure keep the Sales Order Draft
+TC014 — Verify concurrent Inventory availability change does not create a duplicate or partial reservation
+TC040 — Verify standalone Sales Order creation and Inventory-gated submission
+TC045 — Verify Draft deletion is blocked when referenced downstream
+TC048 — Verify admin-only Sales Order return to Draft and all blocking conditions
+TC049 — Verify Submitted Sales Order deletion rules and Inventory reservation release
+TC052 — Verify Inventory reservation retry and reconciliation do not duplicate stock effects
+TC064 — Verify changing or clearing Source updates copied data and reservations atomically
+TC074 — Verify the first Logistics assignment sets the processing timestamp once
+TC075 — Verify authoritative Logistics history survives cancellation and replacement
+TC076 — Verify Sales Order becomes Closed only when every line is covered and all covering Trips are Delivered
+TC078 — Verify unauthorized Logistics caller cannot update Order-line Trip data or integration-driven Order status
+TC079 — Verify one Logistics update recalculates the complete Sales Order status
+TC080 — Verify repeated Logistics events are idempotent for Order-line assignments
+TC081 — Verify missed or out-of-order Logistics events reconcile Order status without incorrect regression
+TC084 — Verify Logistics assignment cannot race admin return-to-Draft or Sales Order deletion
+TC085 — Verify Invoice Source is checked again when the Invoice is submitted
+TC091 — Verify that saving or submitting a Sales Quote does not check or reserve Inventory
+TC098 — Verify Logistics reassignment replaces the whole-line Trip and preserves processing history
+TC105 — Verify inventory committed before OE persistence fails
+TC110 — Verify exact fractional Inventory aggregation
+TC112 — Verify authorized integration with an invalid target
+TC113 — Verify concurrent Logistics changes on different lines
+TC114 — Verify late event from a replaced Trip
+TC117 — Verify business date and calendar boundaries
+
+Definitions do not establish runnable or verified coverage. The final Coverage gate detects blocked or incomplete cases.

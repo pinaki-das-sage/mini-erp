@@ -1,0 +1,109 @@
+meta {
+  name: TC101 replay fixture - Create Order
+  type: http
+  seq: 300
+}
+
+post {
+  url: {{baseUrl}}/sales/orders
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const IDS=[101,89,95];const ENTRY="N0300";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(true&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+  if(false)set("invoice_flow_TC101-replay-fixture",true);else if(get("invoice_flow_TC101-replay-fixture")!==true)reasons.push('earlier fixture/workflow step failed');
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{const payload=(({source_quote_number:get('quote_number'),order_date:get('business_date')}));req.setBody(payload);set(ENTRY+'_sent',payload);}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[201].includes(res.getStatus())&&body&&body.success===true;
+  set("N0300",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+  if(!matched)set("invoice_flow_TC101-replay-fixture",false);
+
+  if(matched){set('order_number',body.result.order_number);set('order_version',body.result.current_version);}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC101 replay fixture - Create Order - expected HTTP and envelope",()=>{
+    expect([201]).to.include(res.getStatus());
+    expect(body.success).to.equal(true);
+    expect(body.error).to.equal(null);expect(body.result).to.not.equal(null);
+
+
+  });
+  if ([201].includes(res.getStatus()) && body && body.success === true) {
+
+  }
+}
+
+docs {
+  TC101: Verify identical payment replay
+  Preconditions: Submitted Invoice due "300.00"; exact body captured with action_reference="PAY-REPLAY-101", payment_amount="300.00", valid payment_date/payment_reference and initial expected_version.
+  Steps: POST payment, capture payment_number and financial values; replay the identical original JSON including original expected_version after Invoice becomes Paid. Repeat on partly paid fixture. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Original payment and number returned under confirmed replay policy; exactly one history record and one deduction. Replay handling must precede treating the original version/Paid state as a new payment; C08 defines exact status.
+  Dependencies: C01; C08; C12
+
+  TC89: Verify that reusing a payment action reference with different details is rejected
+  Preconditions: Submitted Invoice due > "300.00". Record successful payment with action_reference="REQ-001", payment_reference="BANK-001", generated payment_number captured. Record original expected_version and exact body.
+  Steps: POST payment again with action_reference="REQ-001" and change exactly one of payment_amount, payment_date, payment_reference per iteration. Compare original payment and snapshots. Identical-payload replay is case 101; concurrent identical replay is case 102. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Reject identity reuse for different details, expected 409 conflict class with "This action reference belongs to a different request." subject to exact code confirmation. No new payment_number or financial effect. action_reference is retry identity; payment_reference is user text; payment_number is generated identity. Scope is C08.
+  Dependencies: C01; C08; C12
+
+  TC95: Verify Payment Numbers are unique, read-only and never reused
+  Preconditions: User can record payments on two Submitted Invoices and can view payment history.
+  Steps: POST distinct valid payments with different action_reference values and payment_reference text; capture generated result.payment.payment_number. Separately attempt to supply payment_number in a create body and mutate it by an unsupported operation. Replay one original action as case 101. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Generated payment_number is read-only, <=20 characters and not reused within its approved uniqueness scope. Same action replay returns original number; distinct committed payments receive distinct numbers. payment_reference is not assumed globally unique and does not by itself identify a replay. Confirm number/idempotency scope C08.
+  Dependencies: C01; C08; C12
+
+  Coverage: PARTIAL.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

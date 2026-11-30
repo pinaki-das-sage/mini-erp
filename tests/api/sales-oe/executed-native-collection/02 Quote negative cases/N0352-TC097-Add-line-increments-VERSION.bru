@@ -1,0 +1,103 @@
+meta {
+  name: TC097 Add line increments VERSION
+  type: http
+  seq: 352
+}
+
+post {
+  url: {{baseUrl}}/sales/quotes/{{quote_number}}/update
+  body: json
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+}
+
+body:json {
+  {}
+}
+
+script:pre-request {
+  const IDS=[97,70];const ENTRY="N0352";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(false&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+  if(false)set("version_ok",true);else if(get("version_ok")!==true)reasons.push('earlier fixture/workflow step failed');
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{const payload=(({expected_version:get('quote_version'),lines:[...savedLines(get('quote_saved')),line({quantity:'1',unit_price:'10.00'})]}));req.setBody(payload);set(ENTRY+'_sent',payload);set('before_version',get('quote_version'));set('prior_line_id',get('quote_saved').lines[0].line_id);}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[200].includes(res.getStatus())&&body&&body.success===true;
+  set("N0352",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+  if(!matched)set("version_ok",false);
+
+  if(matched){set('quote_number',body.result.quote_number);set('quote_version',body.result.current_version);set('quote_saved',body.result);}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC097 Add line increments VERSION - expected HTTP and envelope",()=>{
+    expect([200]).to.include(res.getStatus());
+    expect(body.success).to.equal(true);
+    expect(body.error).to.equal(null);expect(body.result).to.not.equal(null);
+
+
+  });
+  if ([200].includes(res.getStatus()) && body && body.success === true) {
+  test('Line added with stable previous ID',()=>{expect(body.result.current_version).to.equal(get('before_version')+1);expect(body.result.lines.length).to.equal(2);expect(body.result.lines[0].line_id).to.equal(get('prior_line_id'));});
+  }
+}
+
+docs {
+  TC97: Verify the complete document VERSION lifecycle
+  Preconditions: User can create and update documents. A source-linked document, an editable Draft and an Order that can receive a Logistics line update are available. Use the applicable action grants in Permission Matrix; Update alone does not authorize Submit or Return to Draft.
+  Steps: Create standalone and linked fixtures; GET current_version. POST header and separate line add/update/remove operations with expected_version from the latest read. Send invalid and stale writes. Send a FRESH same-value update with latest version. Separately replay a supported referenced Invoice/payment action byte-for-byte. Apply a genuine nonduplicate Logistics line change. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Verify defined VERSION changes for committed mutations and no increment after rejected writes. Original baseline expects new version 1 and one increment per committed mutation; confirm no-op policy before asserting fresh same-value update is unchanged. Replay identity is action_reference only on supporting schemas, not matching values. Quote/Order schemas cannot accept unsupported action_reference. Logistics policy requires C05/C08.
+  Dependencies: C01; C08; C12
+
+  TC70: Verify that a new item line can be added to an editable standalone Draft
+  Preconditions: User has document Update permission. An editable standalone Draft contains one valid saved item line with a stable line identifier. A second active Item is available for the same company and Warehouse.
+  Steps: 1. Retrieve the Draft and note the existing saved line ID. 2. Select a second active Item and verify its Item description is copied into the new line. 3. Submit the complete intended line collection containing the existing line and the new line without a saved line ID. 4. Save the Draft. 5. Retrieve the document. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Selecting the Item copies its Item description into the new line. The new line is added successfully and receives a unique stable line identifier and display line number. The existing line identifier remains unchanged. Line Amounts and Document Total are recalculated by the server, and both lines are returned in display order.
+  Dependencies: C01; C12
+
+  Coverage: PARTIAL.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

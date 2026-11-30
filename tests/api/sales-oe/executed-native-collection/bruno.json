@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "name": "Sales OE - Native automated batch",
+  "type": "collection",
+  "ignore": [
+    "reference",
+    "reports",
+    ".git"
+  ]
+}

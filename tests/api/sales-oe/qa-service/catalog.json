@@ -1,0 +1,302 @@
+[
+  {
+    "case_id": 10,
+    "summary": "Verify Sales Order submission succeeds when Inventory availability equals the requested quantity",
+    "variants": [
+      "availability-equals-request"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 11,
+    "summary": "Verify Sales Order submission is rejected when Inventory quantity is insufficient",
+    "variants": [
+      "availability-below-request"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 12,
+    "summary": "Verify repeated Item lines are aggregated for the Inventory availability check",
+    "variants": [
+      "repeated-item-aggregation"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 13,
+    "summary": "Verify Inventory service failure and reservation failure keep the Sales Order Draft",
+    "variants": [
+      "availability-confirmed-unavailable",
+      "reservation-confirmed-rejection",
+      "reservation-committed-response-lost"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 14,
+    "summary": "Verify concurrent Inventory availability change does not create a duplicate or partial reservation",
+    "variants": [
+      "two-orders-compete-for-stock"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 40,
+    "summary": "Verify standalone Sales Order creation and Inventory-gated submission",
+    "variants": [
+      "standalone-order-save-then-submit"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 45,
+    "summary": "Verify Draft deletion is blocked when referenced downstream",
+    "variants": [
+      "integrity-fixture-draft-referenced-downstream"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 48,
+    "summary": "Verify admin-only Sales Order return to Draft and all blocking conditions",
+    "variants": [
+      "eligible-admin-return",
+      "non-admin-return",
+      "current-trip",
+      "invoice-reference",
+      "prior-history-no-current-trip",
+      "history-unavailable",
+      "release-confirmed-rejection",
+      "release-committed-response-lost"
+    ],
+    "runner": "partial-logistics-variants-unavailable",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 49,
+    "summary": "Verify Submitted Sales Order deletion rules and Inventory reservation release",
+    "variants": [
+      "eligible-submitted-delete",
+      "current-trip",
+      "invoice-reference",
+      "prior-history-no-current-trip",
+      "release-confirmed-rejection",
+      "release-committed-response-lost"
+    ],
+    "runner": "partial-logistics-variants-unavailable",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 52,
+    "summary": "Verify Inventory reservation retry and reconciliation do not duplicate stock effects",
+    "variants": [
+      "failure-before-commit",
+      "reserve-commit-response-lost",
+      "release-commit-response-lost"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 64,
+    "summary": "Verify changing or clearing Source updates copied data and reservations atomically",
+    "variants": [
+      "replace-source-success",
+      "clear-source-success",
+      "source-replacement-failure-before-commit"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 74,
+    "summary": "Verify the first Logistics assignment sets the processing timestamp once",
+    "variants": [
+      "first-assignment-replay-and-next-update"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 75,
+    "summary": "Verify authoritative Logistics history survives cancellation and replacement",
+    "variants": [
+      "cancel-then-replace-history"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 76,
+    "summary": "Verify Sales Order becomes Closed only when every line is covered and all covering Trips are Delivered",
+    "variants": [
+      "four-line-delivery-coverage"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 78,
+    "summary": "Verify unauthorized Logistics caller cannot update Order-line Trip data or integration-driven Order status",
+    "variants": [
+      "unauthorized-assignment",
+      "unauthorized-cancellation",
+      "unauthorized-delivery"
+    ],
+    "runner": "oracle-service-authorization-guard",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 79,
+    "summary": "Verify one Logistics update recalculates the complete Sales Order status",
+    "variants": [
+      "no-assignments",
+      "some-assigned",
+      "all-delivered",
+      "closed-duplicate",
+      "closed-authoritative-correction"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 80,
+    "summary": "Verify repeated Logistics events are idempotent for Order-line assignments",
+    "variants": [
+      "assignment-replay",
+      "delivery-replay"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 81,
+    "summary": "Verify missed or out-of-order Logistics events reconcile Order status without incorrect regression",
+    "variants": [
+      "missed-event-reconcile",
+      "out-of-order-event",
+      "closed-duplicate",
+      "closed-stale",
+      "closed-authoritative-correction"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 84,
+    "summary": "Verify Logistics assignment cannot race admin return-to-Draft or Sales Order deletion",
+    "variants": [
+      "assignment-wins-return",
+      "return-wins-assignment",
+      "assignment-wins-delete",
+      "delete-wins-assignment",
+      "prior-history-return",
+      "prior-history-delete"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 85,
+    "summary": "Verify Invoice Source is checked again when the Invoice is submitted",
+    "variants": [
+      "claimed-source-normal-mutation-guard",
+      "controlled-source-ineligible-before-invoice-submit"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 91,
+    "summary": "Verify that saving or submitting a Sales Quote does not check or reserve Inventory",
+    "variants": [
+      "inventory-availability-unavailable",
+      "insufficient-stock"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 98,
+    "summary": "Verify Logistics reassignment replaces the whole-line Trip and preserves processing history",
+    "variants": [
+      "whole-line-T1-to-T2"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 105,
+    "summary": "Verify inventory committed before OE persistence fails",
+    "variants": [
+      "reservation-commit-then-OE-persistence-failure"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 110,
+    "summary": "Verify exact fractional Inventory aggregation",
+    "variants": [
+      "fractional-0.100-plus-0.200"
+    ],
+    "runner": "fractional-contract-precondition-probe",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 112,
+    "summary": "Verify authorized integration with an invalid target",
+    "variants": [
+      "unknown-line",
+      "foreign-company-Trip",
+      "mismatched-Trip-line",
+      "Quote-target",
+      "Invoice-target",
+      "Draft-Order-target"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 113,
+    "summary": "Verify concurrent Logistics changes on different lines",
+    "variants": [
+      "concurrent-different-line-assignments",
+      "concurrent-different-line-deliveries"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 114,
+    "summary": "Verify late event from a replaced Trip",
+    "variants": [
+      "T1-delivered-after-T2-replacement",
+      "T1-cancelled-after-T2-replacement"
+    ],
+    "runner": "missing-logistics-owner",
+    "oracle_verified": false
+  },
+  {
+    "case_id": 117,
+    "summary": "Verify business date and calendar boundaries",
+    "variants": [
+      "before-business-midnight",
+      "after-business-midnight",
+      "leap-year-due-dates",
+      "year-end-due-date",
+      "invalid-leap-day",
+      "future-payment"
+    ],
+    "runner": "oracle-application-services",
+    "oracle_verified": false
+  }
+]

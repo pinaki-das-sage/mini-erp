@@ -1,0 +1,35 @@
+meta {
+  name: 000 Login - run first
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  Accept: application/json
+}
+
+body:json {
+  {"company":"{{company}}","username":"{{username}}","password":"{{password}}"}
+}
+
+script:pre-request {
+  bru.setVar('native_run',Date.now().toString(36)+Math.random().toString(36).slice(2));
+  bru.deleteVar('token');
+}
+
+script:post-response {
+  const login=res.getBody();
+  if(res.getStatus()===200&&login.success){bru.setVar('token',login.result.access_token);}
+  else{bru.runner.stopExecution();}
+}
+
+tests {
+  test('Login succeeded',()=>{expect(res.getStatus()).to.equal(200);expect(res.getBody().success).to.equal(true);});
+}

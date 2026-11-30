@@ -1,0 +1,104 @@
+meta {
+  name: TC066 Read persisted Invoice update
+  type: http
+  seq: 337
+}
+
+get {
+  url: {{baseUrl}}/sales/invoices/{{invoice_number}}
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+  Authorization: Bearer {{token}}
+}
+
+script:pre-request {
+  const IDS=[48,15,66];const ENTRY="N0337";
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const filter=String(get('case_filter')||'all').split(',').map(v=>v.trim());
+  const reasons=[];
+  if(IDS.length&&!filter.includes('all')&&!IDS.some(id=>filter.includes(String(id))))reasons.push('not selected');
+  if(true&&String(get('run_inventory_flows'))!=='true')reasons.push('set run_inventory_flows=true after preparing sufficient test stock');
+  for(const key of [])if(get(key)===undefined||get(key)===''||String(get(key)).startsWith('SET_'))reasons.push('missing '+key);
+  if(false)set("invoice_flow_TC048-Order-return-and-Invoice-Draft-checks",true);else if(get("invoice_flow_TC048-Order-return-and-Invoice-Draft-checks")!==true)reasons.push('earlier fixture/workflow step failed');
+  if(reasons.length){set(ENTRY,{status:reasons[0]==='not selected'?'NOT_SELECTED':'BLOCKED',reason:reasons.join('; '),run:get('native_run')});console.warn(ENTRY+': '+reasons.join('; '));bru.runner.skipRequest();}
+  else{}
+}
+
+script:post-response {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  const matched=[200].includes(res.getStatus())&&body&&body.success===true;
+  set("N0337",{status:matched?'HTTP_OK':'FAIL',http:res.getStatus(),run:get('native_run')});
+  if(!matched)set("invoice_flow_TC048-Order-return-and-Invoice-Draft-checks",false);
+
+  if(matched){set('invoice_version',body.result.current_version);set('invoice_saved',body.result);}
+}
+
+tests {
+  const get=(key)=>bru.hasVar(key)?bru.getVar(key):(bru.hasEnvVar(key)?bru.getEnvVar(key):undefined);
+  const set=(key,value)=>bru.setVar(key,value);
+  const copy=(value)=>JSON.parse(JSON.stringify(value));
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const line=(patch={})=>({product_id:String(get('product_id')),quantity:'2',unit_price:'125.50',description:'QA test product',...patch});
+  const customerBody=(patch={})=>({customer_name:'QA-'+uid(),billing_address_line_1:'123 Main Street',city:'Bangalore',country:'India',notes:'Native QA '+uid(),...patch});
+  const quoteBody=(patch={})=>({customer_code:get('customer_code'),warehouse_id:get('warehouse_id'),quote_date:get('business_date'),payment_terms:'NET_30',notes:'QA-'+uid(),lines:[line()],...patch});
+  const savedLines=(record)=>record.lines.map(l=>({line_id:l.line_id,product_id:l.product_id,quantity:l.quantity,unit_price:l.unit_price,description:l.description}));
+  const cents=(value)=>BigInt(String(value).replace('.',''));
+  const money=(value)=>(value<BigInt(0)?'-':'')+String((value<BigInt(0)?-value:value)/BigInt(100))+'.'+String((value<BigInt(0)?-value:value)%BigInt(100)).padStart(2,'0');
+  const body=res.getBody();
+  test("TC066 Read persisted Invoice update - expected HTTP and envelope",()=>{
+    expect([200]).to.include(res.getStatus());
+    expect(body.success).to.equal(true);
+    expect(body.error).to.equal(null);expect(body.result).to.not.equal(null);
+
+
+  });
+  if ([200].includes(res.getStatus()) && body && body.success === true) {
+  test('Invoice notes persisted',()=>expect(body.result.notes).to.equal('Automated Draft update'));
+  }
+}
+
+docs {
+  TC48: Verify admin-only Sales Order return to Draft and all blocking conditions
+  Preconditions: Submitted Sales Orders exist for these scenarios: an eligible Order that Logistics has never processed; an Order with a current Trip assignment; an Order referenced by an Invoice; and an Order with earlier Logistics processing but no current assignment. Inventory can confirm reservation release for the eligible Order. Use the applicable action grants in Permission Matrix; Update alone does not authorize Submit or Return to Draft.
+  Steps: Report independent fixtures: eligible never-processed Order; current assignment; Invoice reference; prior processing with all current assignments cancelled; unavailable history; release definitively rejected; release committed but response lost. Invoke POST move-to-draft with current expected_version using allowed and disallowed users. Inspect Order, Inventory and authoritative history before/after; reconcile unknown outcomes. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Enforce permission and current Trip/Invoice guards. Successful eligible return coordinates confirmed Inventory release. Do not assume timeout means no release: reconcile to a consistent Order/reservation state before fresh retry. Prior-history/no-current-assignment outcome and admin-only rule remain flagged C04/C13, rather than silently assumed.
+  Dependencies: C01; C04; C07; C12; C13
+
+  TC15: Verify an eligible Sales Invoice can be created from a Submitted, In Progress or Closed Sales Order
+  Preconditions: User has Sales Invoice Create permission. Same-company readable unused Sales Orders exist in Submitted, In Progress and Closed states. Use the applicable action grants in Permission Matrix; Update alone does not authorize Submit or Return to Draft.
+  Steps: 1. Create an Invoice Draft from a Submitted Order. 2. Repeat from an In Progress Order. 3. Repeat from a Closed Order using a different eligible source each time. 4. Retrieve each Invoice. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently.
+  Expected: Each eligible Order status can be used as Invoice Source. The Invoice is saved as Draft, copies Customer, Warehouse, shipping address, Payment Terms and all source lines, preserves Source Sales Order Number and locks inherited values. Draft Order sources are not accepted.
+  Dependencies: C01; C03; C12
+
+  TC66: Verify document text-length limits
+  Preconditions: User can create or update a valid Draft Quote, Order or Invoice.
+  Steps: 1. Enter an Order Customer PO Number longer than 30 characters. 2. Enter a Quote or Order Shipping Address longer than 500 characters. 3. Enter Notes longer than 500 characters. 4. Use an Item Code reference longer than 30 characters. 5. Save after each change. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently. Execute every Validation Data row for this Case ID as a separate reported iteration; reset fixture and mutate only the named field.
+  Expected: Each invalid value is rejected with the applicable length or lookup message. Values are not truncated. The document, totals, source link, Inventory reservation and Customer balance remain unchanged. Exact valid boundaries must succeed; first invalid values reject with no truncation/partial save. See Validation Data for reproducible inputs.
+  Dependencies: C01; C12
+
+  Coverage: PARTIAL.
+  Ordinary request: no programmatic HTTP calls in Tests. Inspect Tests, not just the transport icon.
+}

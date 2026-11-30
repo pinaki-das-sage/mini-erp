@@ -1,0 +1,465 @@
+meta {
+  name: TC066-item-code-30-invoice item-code-30
+  type: http
+  seq: 6617
+}
+
+get {
+  url: {{baseUrl}}/auth/me
+  body: none
+  auth: none
+}
+
+headers {
+  Accept: application/json
+}
+
+script:pre-request {
+  const CASE_ID = 66;
+  const ENTRY_ID = "TC066-item-code-30-invoice";
+  const DOCUMENT_TYPE = "invoice";
+  const REQUIRED = ["baseUrl","company","username","password","business_date","product_id","warehouse_id","confirmed_item_code_contract"];
+  const missing=[];
+  const ev=(k)=>{
+    const value=bru.getEnvVar(k);
+    return (value===undefined||value===null||value==='')&&typeof bru.getSecretVar==='function'?bru.getSecretVar(k):value;
+  };
+  if(!bru.getVar('suite_run_id'))bru.setVar('suite_run_id',Date.now().toString(36)+Math.random().toString(36).slice(2));
+  const selected=String(ev('case_filter')||'all').split(',').map(s=>s.trim());
+  if(!selected.includes('all')&&!selected.includes(String(CASE_ID))) missing.push('not selected by case_filter');
+  for(const key of REQUIRED){const v=ev(key);if(v===undefined||v===null||v===''||String(v).startsWith('SET_')||v==='[]'||v==='{}')missing.push(key);}
+  if(missing.length){
+    const reason='BLOCKED TC'+CASE_ID+' '+ENTRY_ID+': '+missing.join(', ');
+    console.warn(reason);bru.setVar('status_'+ENTRY_ID,{status:'BLOCKED',reason,run_id:bru.getVar('suite_run_id')});bru.runner.skipRequest();
+  }else{
+    const authContext=JSON.stringify([ev('baseUrl'),ev('company'),ev('username')]);
+    if(bru.getVar('auth_context')!==authContext||!bru.getVar('access_token')||Date.now()>=Number(bru.getVar('token_expires_at')||0)){
+      const response=await bru.sendRequest({method:'POST',url:String(ev('baseUrl')).replace(/\/$/,'')+'/auth/login',headers:{'Content-Type':'application/json',Accept:'application/json'},data:{company:ev('company'),username:ev('username'),password:ev('password')},timeout:Number(ev('request_timeout_ms')||30000)});
+      if(response.status!==200||!response.data?.success||typeof response.data.result?.access_token!=='string')throw new Error('Login failed; no scenario sent');
+      bru.setVar('access_token',response.data.result.access_token);
+      bru.setVar('token_expires_at',Date.now()+Number(response.data.result.expires_in)*1000-60000);
+      bru.setVar('auth_context',authContext);
+    }
+    req.setHeader('Authorization','Bearer '+bru.getVar('access_token'));
+    bru.setVar('status_'+ENTRY_ID,{status:'RUNNING',run_id:bru.getVar('suite_run_id')});
+  }
+}
+
+tests {
+  const CASE_ID = 66;
+  const ENTRY_ID = "TC066-item-code-30-invoice";
+  const DOCUMENT_TYPE = "invoice";
+  const REQUIRED = ["baseUrl","company","username","password","business_date","product_id","warehouse_id","confirmed_item_code_contract"];
+  // Inlined into every case: no filesystem access or external libraries in Bruno.
+  const env = (name, fallback = '') => {
+    let v = bru.getEnvVar(name);
+    if((v===undefined || v===null || v==='') && typeof bru.getSecretVar==='function') v=bru.getSecretVar(name);
+    return v === undefined || v === null || v === '' ? fallback : v;
+  };
+  const flag = name => String(env(name)).toLowerCase() === 'true';
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+  const marker = `TC${String(CASE_ID).padStart(3, '0')}-${uid()}`;
+  const today = env('business_date');
+  let checks = 0;
+  function check(label, fn) {
+    let error;
+    try { fn(); } catch (e) { error = e; }
+    test(`TC${String(CASE_ID).padStart(3, '0')} ${label}`, () => { if (error) throw error; });
+    checks++;
+    if (error) throw error;
+  }
+  const eq = (actual, expected, label) => check(label, () => expect(actual).to.deep.equal(expected));
+  const ok = (value, label) => check(label, () => expect(Boolean(value)).to.equal(true));
+  function need(name) {
+    const value = env(name);
+    if (value === '' || String(value).startsWith('SET_')) throw new Error(`BLOCKED: configure ${name}`);
+    return value;
+  }
+  function jsonEnv(name, fallback) {
+    const value = env(name);
+    return value === '' ? fallback : JSON.parse(value);
+  }
+  function amount(value) {
+    if (!/^\d+\.\d{2}$/.test(String(value))) throw new Error(`Invalid exact money representation: ${value}`);
+    return BigInt(String(value).replace('.', ''));
+  }
+  function money(cents) {
+    const sign = cents < BigInt("0") ? '-' : '';
+    const v = cents < BigInt("0") ? -cents : cents;
+    return `${sign}${v / BigInt("100")}.${String(v % BigInt("100")).padStart(2, '0')}`;
+  }
+  function roundProduct(quantity, price) {
+    const [whole, fraction = ''] = String(quantity).split('.');
+    const q = BigInt(whole + fraction);
+    const [pw, pf = ''] = String(price).split('.');
+    const p = BigInt(pw + pf.padEnd(2, '0'));
+    const divisor = BigInt("10") ** BigInt(fraction.length);
+    return money((q * p + divisor / BigInt("2")) / divisor);
+  }
+  const token = () => bru.getVar('access_token');
+  async function http(method, path, data, options = {}) {
+    const headers = { Accept: 'application/json' };
+    if (options.auth !== false) headers.Authorization = `Bearer ${options.token || token()}`;
+    if (data !== undefined) headers['Content-Type'] = options.contentType || 'application/json';
+    let response;
+    try {
+      response = await bru.sendRequest({
+        method, url: env('baseUrl').replace(/\/$/, '') + path,
+        headers, ...(data === undefined ? {} : { data }), timeout: Number(env('request_timeout_ms', '30000')), validateStatus: null,
+      });
+    } catch (error) {
+      if (!error.response) throw new Error(`Transport failure for ${method} ${path}: ${error.code || 'connection error'}`);
+      response = error.response;
+    }
+    const result = { status: response.status, body: response.data, headers: response.headers || {} };
+    bru.setVar(`tc_${CASE_ID}_last_request`, { method, path, status: result.status });
+    return result;
+  }
+  function success(response, status, label) {
+    check(label + ' HTTP/envelope', () => {
+      expect(response.status).to.equal(status);
+      expect(response.body).to.be.an('object');
+      expect(response.body.success).to.equal(true);
+      expect(response.body.error).to.equal(null);
+      expect(response.body).to.have.all.keys('success', 'operation_id', 'current_version', 'result', 'error');
+      expect(response.body.result).to.not.equal(null);
+    });
+    return response.body.result;
+  }
+  function reject(response, statuses = 400, message, label = 'rejected request', code) {
+    check(label + ' HTTP/envelope', () => {
+      expect(Array.isArray(statuses) ? statuses : [statuses]).to.include(response.status);
+      expect(response.body.success).to.equal(false);
+      expect(response.body.result).to.equal(null);
+      expect(response.body.error.code).to.be.a('string').and.not.empty;
+      expect(response.body.error.message).to.be.a('string').and.not.empty;
+      if (message && flag('strict_validation_messages')) expect(response.body.error.message).to.equal(message);
+      if (response.status === 400) expect(response.body.error.code).to.equal('VALIDATION_ERROR');
+      if (code) expect(response.body.error.code).to.equal(code);
+    });
+  }
+  const plural = type => ({ quote: 'quotes', order: 'orders', invoice: 'invoices' })[type];
+  const numberField = type => `${type}_number`;
+  const number = (type, record) => record[numberField(type)];
+  const docPath = (type, record) => `/sales/${plural(type)}/${encodeURIComponent(number(type, record))}`;
+  const customerPath = customer => `/sales/customers/${customer.id}`;
+  const line = (patch = {}) => ({ product_id: String(need('product_id')), quantity: '2', unit_price: '125.50', description: 'QA product', ...patch });
+  const savedLines = doc => doc.lines.map(l => Object.fromEntries(['line_id', 'product_id', 'quantity', 'unit_price', 'description'].map(k => [k, l[k]])));
+  function customerBody(patch = {}) {
+    return { customer_name: marker, billing_address_line_1: '123 Main Street', city: 'Bangalore', country: 'India', notes: marker, ...patch };
+  }
+  function docBody(type, customer, patch = {}) {
+    return { customer_code: customer.customer_code, warehouse_id: env('warehouse_id', 'W01'),
+      [`${type}_date`]: today, shipping_address: '123 Main Street, Bangalore, India', payment_terms: customer.payment_terms || 'NET_30',
+      notes: marker, lines: [line()], ...patch };
+  }
+  async function customer(patch = {}) {
+    const r = success(await http('POST', '/sales/customers', customerBody(patch)), 201, 'fixture Customer create');
+    ok(Number.isInteger(r.id) && r.id > 0 && typeof r.customer_code === 'string', 'Customer has generated identifiers');
+    return r;
+  }
+  async function getCustomer(c) { return success(await http('GET', customerPath(c)), 200, 'GET Customer'); }
+  async function updateCustomer(c, patch, options) {
+    return success(await http('POST', customerPath(c) + '/update', patch, options), 200, 'Customer update');
+  }
+  async function createDoc(type, c, patch = {}) {
+    const r = success(await http('POST', '/sales/' + plural(type), docBody(type, c, patch)), 201, `${type} create`);
+    return validateDoc(type, r);
+  }
+  async function quote(c, patch = {}) { return createDoc('quote', c, patch); }
+  function validateDoc(type, r) {
+    check(`${type} saved shape, identities and exact arithmetic`, () => {
+      expect(r[numberField(type)]).to.be.a('string').and.have.lengthOf.at.most(20);
+      expect(Number.isInteger(r.current_version) && r.current_version > 0).to.equal(true);
+      expect(r.lines).to.be.an('array').and.not.empty;
+      const ids = r.lines.map(l => l.line_id);
+      expect(ids.every(v => typeof v === 'string' && v.length > 0)).to.equal(true);
+      expect(new Set(ids).size).to.equal(ids.length);
+      let total = BigInt("0");
+      r.lines.forEach((l, i) => {
+        expect(l.line_number).to.equal(i + 1);
+        expect(l.warehouse_id).to.equal(r.warehouse_id);
+        expect(l.line_amount).to.equal(roundProduct(l.quantity, l.unit_price));
+        total += amount(l.line_amount);
+      });
+      expect(r.document_total).to.equal(money(total));
+    });
+    return r;
+  }
+  async function getDoc(type, doc) { return validateDoc(type, success(await http('GET', docPath(type, doc)), 200, `GET ${type}`)); }
+  async function updateDoc(type, doc, patch = {}, options = {}) {
+    const r = success(await http('POST', docPath(type, doc) + '/update', { expected_version: doc.current_version, ...patch }, options), 200, `${type} update`);
+    return validateDoc(type, r);
+  }
+  async function action(type, doc, name, patch = {}, options = {}) {
+    const r = success(await http('POST', docPath(type, doc) + '/' + name, { expected_version: doc.current_version, ...patch }, options), 200, `${type} ${name}`);
+    if(name === 'delete') {
+      eq(r.deleted,true,'delete explicitly acknowledged');
+      eq(r[numberField(type)],doc[numberField(type)],'deleted identity matches target');
+      reject(await http('GET',docPath(type,doc)),404,undefined,'deleted record cannot be retrieved');
+      return r;
+    }
+    return validateDoc(type, r);
+  }
+  async function submittedQuote(c, patch = {}) { return action('quote', await quote(c, patch), 'submit'); }
+  async function order(c, patch = {}) {
+    const q = await submittedQuote(c);
+    const r = success(await http('POST', '/sales/orders', { source_quote_number: q.quote_number, order_date: today, notes: marker, ...patch }), 201, 'fixture linked Order');
+    return validateDoc('order', r);
+  }
+  async function invoice(c, total = '1000.00', patch = {}, fixtureMode = env('invoice_fixture_mode', 'v8-standalone')) {
+    // Default fixture follows v8 standalone Invoice, not the currently divergent backend.
+    if (fixtureMode === 'order-chain') {
+      const q = await submittedQuote(c, { lines: [line({ quantity: '1', unit_price: total })] });
+      let o = success(await http('POST', '/sales/orders', { source_quote_number: q.quote_number, order_date: today }), 201, 'fixture Order');
+      o = await action('order', o, 'submit');
+      if (o.invoice_number) return getDoc('invoice', { invoice_number: o.invoice_number });
+      return validateDoc('invoice', success(await http('POST', '/sales/invoices', { source_order_number: o.order_number }), 201, 'fixture Invoice from Order'));
+    }
+    return createDoc('invoice', c, { lines: [line({ quantity: '1', unit_price: total })], ...patch });
+  }
+  async function submittedInvoice(c, total = '1000.00', fixtureMode) { return action('invoice', await invoice(c, total, {}, fixtureMode), 'submit'); }
+  async function history(i) { return allPages(docPath('invoice', i) + '/payments'); }
+  async function allPages(path, size = 100, authToken) {
+    let records = [];
+    for (let page = 1; page <= Number(env('max_pages', '100')); page++) {
+      const sep = path.includes('?') ? '&' : '?';
+      const r = success(await http('GET', `${path}${sep}page=${page}&page_size=${size}`, undefined, { token: authToken }), 200, 'paged read');
+      check('paged result shape', () => {
+        expect(r.items).to.be.an('array'); expect(r.page).to.equal(page); expect(r.page_size).to.equal(size);
+      });
+      records.push(...r.items);
+      if (r.items.length < size) return records;
+    }
+    throw new Error('BLOCKED: max_pages exceeded; cannot claim complete pagination or absence');
+  }
+  async function payment(i, value, patch = {}, expected = 201, options = {}) {
+    const data = { expected_version: i.current_version, payment_amount: value, payment_date: today,
+      payment_reference: marker + '-' + uid(), action_reference: marker + '-' + uid(), ...patch };
+    const response = await http('POST', docPath('invoice', i) + '/payments', data, options);
+    if (expected !== 201) { reject(response, expected); return response; }
+    return success(response, 201, 'record payment');
+  }
+  async function unchanged(type, before) { eq(await getDoc(type, before), before, `${type} unchanged after rejected action`); }
+  async function rejectedUpdate(type, before, patch, status = 400, message, options = {}) {
+    reject(await http('POST', docPath(type, before) + '/update', { expected_version: before.current_version, ...patch }, options), status, message);
+    await unchanged(type, before);
+  }
+  async function noCreated(type, notes) {
+    const items = await allPages('/sales/' + plural(type));
+    for (const item of items) {
+      const doc = await getDoc(type, item);
+      ok(doc.notes !== notes, 'rejected create left no document with unique marker');
+    }
+    // These API reads cannot prove absence of orphan DB rows. Reported as an evidence gap where applicable.
+  }
+  async function loginAs(prefix) {
+    const r = success(await http('POST', '/auth/login', { company: env(prefix + '_company', env('company')),
+      username: need(prefix + '_username'), password: need(prefix + '_password') }, { auth: false }), 200, prefix + ' login');
+    return r.access_token;
+  }
+  async function balance(c) { return amount((await getCustomer(c)).amount_customer_owes_us); }
+  async function financial(i, c) {
+    return { invoice: await getDoc('invoice', i), customer: await getCustomer(c), payments: await history(i) };
+  }
+  async function financialUnchanged(before, i, c) { eq(await financial(i, c), before, 'Invoice, Customer and payment history unchanged'); }
+  async function paidSequence(linked = false) {
+    const c = await customer(); let i = await submittedInvoice(c, '1000.00', linked ? 'order-chain' : undefined); const source = i.source_order_number;
+    const baseline = await balance(c); const total = amount(i.document_total);
+    const first = await payment(i, '300.00'); i = await getDoc('invoice', i);
+    eq(i.payment_status, 'Partially Paid', 'partial payment status'); eq(i.total_paid, '300.00', 'partial total paid'); eq(i.amount_due, '700.00', 'partial due');
+    eq(await balance(c), baseline - BigInt("30000"), 'partial payment balance deducted once');
+    const before = await financial(i, c); await payment(i, '800.00', {}, 400); await financialUnchanged(before, i, c);
+    await payment(i, '700.00'); i = await getDoc('invoice', i);
+    eq(i.payment_status, 'Paid', 'full payment status'); eq(i.total_paid, '1000.00', 'full paid'); eq(i.amount_due, '0.00', 'zero due'); eq(i.status, 'Submitted', 'Invoice remains Submitted');
+    eq(await balance(c), baseline - total, 'full amount deducted once'); eq((await history(i)).length, 2, 'exactly two payments');
+    const after = await financial(i, c); await payment(i, '0.01', {}, 409); await financialUnchanged(after, i, c);
+    if (linked) ok(Boolean(source), 'payment flow uses an Order-linked Invoice');
+    return first;
+  }
+  function snapshotBusiness(doc) {
+    const result = clone(doc); delete result.current_version; delete result.status; delete result.available_actions;
+    return result;
+  }
+  function omit(object, field) { const r = clone(object); delete r[field]; return r; }
+  async function rejectedCreate(type, c, patch, status = 400, message) {
+    const notes = marker + '-' + uid();
+    reject(await http('POST', '/sales/' + plural(type), docBody(type, c, { ...patch, notes })), status, message);
+    await noCreated(type, notes);
+  }
+  const types = () => DOCUMENT_TYPE ? [DOCUMENT_TYPE] : String(env('document_types', 'quote,order,invoice')).split(',').map(v => v.trim());
+  async function standalone(type, c, patch = {}) { return createDoc(type, c, patch); }
+
+  // Every workbook validation row is executed and named independently.
+  function valueOfVariant(v) {
+    const raw = v['Exact test input or generator'];
+    if (raw === 'omitted') return undefined;
+    try { return JSON.parse(raw); } catch (_) { return raw; }
+  }
+  function setField(target, path, value) {
+    const keys = path.replace(/\[(\d+)\]/g, '.$1').split('.');
+    let node = target;
+    for (const key of keys.slice(0, -1)) { if (!(key in node)) node[key] = {}; node = node[key]; }
+    if (value === undefined) delete node[keys[keys.length - 1]];
+    else node[keys[keys.length - 1]] = value;
+  }
+  function getField(target, path) {
+    return path.replace(/\[(\d+)\]/g, '.$1').split('.').reduce((v,k) => v?.[k], target);
+  }
+  async function executeVariant(v) {
+    const id = +v['Case ID'], target = v['JSON field / target'], value = valueOfVariant(v);
+    const label = v['Variant ID'];
+    const valid = !/^400|^409/.test(v['Expected outcome']);
+    const beforeChecks = checks;
+    console.log(`TC${id} variant ${label}`);
+    if (id === 32) {
+      const data = customerBody();
+      setField(data,target,value);
+      const response=await http('POST','/sales/customers',data);
+      if(valid){const c=success(response,201,label);eq(c[target],value,'exact boundary retained '+label);eq(await getCustomer(c),c,'boundary persisted');}
+      else{
+        reject(response,400,undefined,label);
+        const labels={customer_code:'Customer',customer_name:'Customer Name',contact_name:'Contact Name',email_address:'Email Address',phone_number:'Phone Number',billing_address_line_1:'Billing Address Line 1',billing_address_line_2:'Billing Address Line 2',city:'City',state_province:'State',postal_code:'Postal Code',country:'Country',notes:'Notes',is_active:'Active',payment_terms:'Payment Terms'};
+        check('intended field caused rejection '+label,()=>expect(response.body.error.message.toLowerCase()).to.include(labels[target].toLowerCase()));
+        const matchKey=target==='customer_name'?'notes':'customer_name';
+        eq((await allPages('/sales/customers')).filter(r=>r[matchKey]===data[matchKey]).length,0,'invalid Customer not saved');
+      }
+    } else if ([23,58,66,118].includes(id) && target !== 'payment_amount') {
+      if(target==='item_code') throw new Error('BLOCKED: Item-code versus product_id contract and exact-length real Item fixture are missing');
+      for(const type of types()){
+        if(target==='customer_po_number'&&type!=='order')continue;
+        const c=await customer(),data=docBody(type,c,{lines:[line({quantity:'1',unit_price:'0.01'})]});
+        if(id===58){data.lines[0].unit_price='0.01';setField(data,target,value);}
+        else if(label==='aggregate-overflow'||label==='aggregate-overflow-compact')data.lines=Array.from({length:label==='aggregate-overflow'?101:2},()=>line({quantity:'999999999',unit_price:'9999999.99'}));
+        else setField(data,target,value);
+        const response=await http('POST','/sales/'+plural(type),data);
+        if(valid){const d=validateDoc(type,success(response,201,label+' '+type));eq(getField(d,target),value,'exact boundary saved '+label);eq(await getDoc(type,d),d,'boundary persisted');}
+        else{
+          reject(response,400,undefined,label+' '+type);
+          if(label.startsWith('aggregate-overflow'))check('Document Total capacity, not request size',()=>{
+            expect(response.body.error.message.toLowerCase()).to.match(/(amount|total).*(exceed|limit|capacity)/);
+            expect(response.body.error.message.toLowerCase()).to.not.match(/request.*(body|size)|body.*size/);
+          });
+          if(['lines[0].quantity','lines[0].unit_price','lines[0].description'].includes(target)){
+            const field=target.endsWith('quantity')?'Quantity':target.endsWith('unit_price')?'Unit Price':'Description';
+            check('intended line field rejected '+label,()=>expect(response.body.error.message).to.include(field));
+          }
+          await noCreated(type,data.notes);
+        }
+      }
+    } else if(id===59 || target==='payment_amount') {
+      if(id===118){
+        await runHarness([label],async e=>{
+          eq(e.response.status,valid?201:400,'payment capacity status');
+          if(valid)eq(e.after.invoice.total_paid,value,'exact maximum payment');else eq(e.after,e.before,'invalid maximum has no effect');
+        });
+        return;
+      }
+      const c=await customer();let i=target==='Invoice.status'?await invoice(c,'700.00'):await submittedInvoice(c,'700.00');
+      const before=await financial(i,c),data={expected_version:i.current_version,payment_amount:'0.01',payment_date:today,payment_reference:marker,action_reference:marker+'-'+uid()};
+      if(target!=='Invoice.status')setField(data,target,value);
+      const response=await http('POST',docPath('invoice',i)+'/payments',data);
+      if(valid){success(response,201,label);const after=await getDoc('invoice',i);eq(amount(before.invoice.amount_due)-amount(after.amount_due),amount(data.payment_amount),'exact successful receipt');}
+      else{reject(response,target==='Invoice.status'?409:400,undefined,label);await financialUnchanged(before,i,c);}
+    } else if(id===53) {
+      if(target!=='quote_date'){
+        await runHarness([label],async e=>{
+          eq(e.response.status,valid?201:400,'date variant '+label);
+          if(valid)eq(getField(e.after.record,target),value,'exact date saved');else eq(e.after,e.before,'invalid date has no partial effects');
+        });
+        return;
+      }
+      const c=await customer();
+      if(target==='payment_date'){
+        const i=await submittedInvoice(c),before=await financial(i,c);const data={expected_version:i.current_version,payment_amount:'0.01',payment_reference:marker,action_reference:marker,payment_date:value};
+        const r=await http('POST',docPath('invoice',i)+'/payments',data);
+        if(valid)success(r,201,label);else{reject(r,400,undefined,label);await financialUnchanged(before,i,c);}
+      }else{
+        const type=target.startsWith('order')||target==='requested_delivery_date'?'order':target.startsWith('invoice')||target==='due_date'?'invoice':'quote';
+        const data=docBody(type,c);setField(data,target,value);
+        if(v['Fixture isolation'].includes('source'))throw new Error('BLOCKED: date-sequence row requires source-dated controlled fixture');
+        const r=await http('POST','/sales/'+plural(type),data);if(valid)success(r,201,label);else{reject(r,400,undefined,label);await noCreated(type,data.notes);}
+      }
+    } else throw new Error('BLOCKED: validation adapter missing for '+label);
+    ok(checks>beforeChecks,'variant has actual assertions '+label);
+  }
+  async function runValidationRows(rows) {
+    for (const row of rows) {
+      try { await executeVariant(row); }
+      catch (error) {
+        if(String(error.message).startsWith('BLOCKED:')){
+          const blocked=bru.getVar('validation_blocked')||[];
+          blocked.push({case:CASE_ID,variant:row['Variant ID'],reason:error.message});bru.setVar('validation_blocked',blocked);
+        }
+        checkVariantFailure(row,error);
+      }
+    }
+  }
+  function checkVariantFailure(row,error) {
+    test(`TC${CASE_ID} ${row['Variant ID']} completion`,()=>{throw error;});
+    bru.setVar(`tc_${CASE_ID}_variant_failed`,true);
+  }
+
+  // ASSUMPTION H01: this is an OPTIONAL QA adapter contract, not a Mini ERP endpoint.
+  // No service is available in this environment. These definitions remain explicitly blocked until an actual QA adapter exists.
+  async function runHarness(variants, assertEvidence) {
+    for(const variant of variants){
+      const response=await bru.sendRequest({method:'POST',url:need('harness_url'),headers:{
+        'Content-Type':'application/json',Accept:'application/json',Authorization:'Bearer '+need('harness_token')},
+        data:{protocol:'sales-oe-qa-v1',case_id:CASE_ID,variant,run_marker:marker,
+          target_base_url:env('baseUrl'),business_date:today},timeout:Number(env('harness_timeout_ms','60000'))});
+      eq(response.status,200,'QA adapter returned evidence for '+variant);
+      const e=response.data;
+      ok(e&&e.protocol==='sales-oe-qa-v1'&&e.case_id===CASE_ID&&e.variant===variant,'evidence identifies exact case/run');
+      eq(e.run_marker,marker,'fresh evidence, not a previous run');
+      ok(Array.isArray(e.request_evidence)&&e.request_evidence.length>0,'actual request evidence supplied');
+      for(const request of e.request_evidence){
+        ok(request&&typeof request.method==='string'&&typeof request.path==='string'&&Number.isInteger(request.status),'evidence includes actual HTTP method/path/status');
+      }
+      ok(Array.isArray(e.record_ids)&&e.record_ids.length>0,'record identity evidence');
+      ok(typeof e.observed_at==='string'&&Number.isFinite(Date.parse(e.observed_at)),'timestamped evidence');
+      // All remaining assertions are requirement-specific below, never a supplied pass boolean.
+      await assertEvidence(e,variant);
+    }
+  }
+
+  try {
+    eq(res.getStatus(),200,'authenticated scenario probe');
+    await executeVariant({"Case ID":"66","Variant ID":"item_code-30","JSON field / target":"item_code","Exact test input or generator":"\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"","Expected outcome":"201 create / 200 update","Assertions":"Exact maximum accepted; overlength rejected without truncation.","Fixture isolation":"Order line; Quote uses product_id; provision a real exact-length Item code so reference eligibility is not the failure."});
+    ok(checks > 1,'scenario performed business assertions');
+    bru.setVar('status_'+ENTRY_ID,{status:"PASS",checks,run_id:bru.getVar('suite_run_id'),coverage:"API_AUTOMATED"});
+  } catch(error) {
+    const blocked=String(error.message).startsWith('BLOCKED:');
+    bru.setVar('status_'+ENTRY_ID,{status:blocked?'BLOCKED':'FAIL',reason:error.message,checks,run_id:bru.getVar('suite_run_id')});
+    test(ENTRY_ID+' completion',()=>{throw error;});
+  }
+}
+
+docs {
+  Source: Sales and OE - Reviewed Test Cases-118.xlsx
+  Case 66: Verify document text-length limits
+
+  Preconditions: User can create or update a valid Draft Quote, Order or Invoice.
+
+  Steps: 1. Enter an Order Customer PO Number longer than 30 characters. 2. Enter a Quote or Order Shipping Address longer than 500 characters. 3. Enter Notes longer than 500 characters. 4. Use an Item Code reference longer than 30 characters. 5. Save after each change. Use API Execution and API Operations for method, URL, headers, JSON and schema checks; run each named variant independently. Execute every Validation Data row for this Case ID as a separate reported iteration; reset fixture and mutate only the named field.
+
+  Expected: Each invalid value is rejected with the applicable length or lookup message. Values are not truncated. The document, totals, source link, Inventory reservation and Customer balance remain unchanged. Exact valid boundaries must succeed; first invalid values reject with no truncation/partial save. See Validation Data for reproducible inputs.
+
+  Contract dependencies: C01; C12
+
+  Execution: this GET /auth/me is the authenticated scenario entry. Actual case HTTP calls run in Tests using bru.sendRequest and appear in Timeline.
+
+  Validation variant: {
+    "Case ID": "66",
+    "Variant ID": "item_code-30",
+    "JSON field / target": "item_code",
+    "Exact test input or generator": "\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"",
+    "Expected outcome": "201 create / 200 update",
+    "Assertions": "Exact maximum accepted; overlength rejected without truncation.",
+    "Fixture isolation": "Order line; Quote uses product_id; provision a real exact-length Item code so reference eligibility is not the failure."
+  }
+
+  All test-created records use unique QA markers. No data cleanup is automatic. Use an isolated test company.
+
+}

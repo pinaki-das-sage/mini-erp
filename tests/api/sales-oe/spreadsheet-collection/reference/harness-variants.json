@@ -1,0 +1,114 @@
+[
+  {
+    "case_id": 10,
+    "scenario_source": "async()=>{await runHarness(['availability-equals-request'],async e=>{eq(e.before.order.status,'Draft','Draft fixture');eq(e.inventory.available,'25.000','exact availability');eq(e.inventory.requested,'25.000','exact demand');eq(e.response.status,200,'submit success');eq(e.after.order.status,'Submitted','submitted after confirmation');eq(e.inventory.reservations.length,1,'one confirmed reservation');eq(e.inventory.reservations[0].quantity,'25.000','reserved exact quantity');eq(e.after.customer_balance,e.before.customer_balance,'no balance change');});}"
+  },
+  {
+    "case_id": 11,
+    "scenario_source": "async()=>{await runHarness(['availability-below-request'],async e=>{eq(e.inventory.available,'24.000','fixture stock');eq(e.inventory.requested,'25.000','requested stock');eq(e.response.status,409,'insufficient Inventory conflict');eq(e.response.body.error.message,'Item A: requested 25; available 24. Update Quantity and try again.','insufficient stock message');eq(e.after.order,e.before.order,'Order unchanged');eq(e.inventory.reservations,[],'no partial reservation');eq(e.after.customer_balance,e.before.customer_balance,'balance unchanged');});}"
+  },
+  {
+    "case_id": 12,
+    "scenario_source": "async()=>{await runHarness(['repeated-item-aggregation'],async e=>{eq(e.inventory.line_quantities,['15.000','15.000'],'repeated demand');eq(e.inventory.requested,'30.000','combined demand');eq(e.inventory.available,'25.000','stock fixture');eq(e.response.status,409,'aggregate insufficient');eq(e.after.order.status,'Draft','still Draft');eq(e.inventory.reservations,[],'no hold');});}"
+  },
+  {
+    "case_id": 13,
+    "scenario_source": "async()=>{await runHarness(['availability-confirmed-unavailable','reservation-confirmed-rejection','reservation-committed-response-lost'],async(e,v)=>{if(v==='reservation-committed-response-lost'){ok(e.recovery.completed,'recovery completed');ok(e.recovery.elapsed_ms<=Number(need('recovery_sla_ms')),'agreed deadline');eq(e.inventory.reservations.length,e.after.order.status==='Submitted'?1:0,'recovered consistent stock');}else{eq(e.response.status,503,'dependency unavailable');eq(e.after.order.status,'Draft','Draft retained');eq(e.inventory.reservations,[],'confirmed failure has no hold');}eq(e.after.customer_balance,e.before.customer_balance,'no balance effect');});}"
+  },
+  {
+    "case_id": 14,
+    "scenario_source": "async()=>{await runHarness(['two-orders-compete-for-stock'],async e=>{eq(e.responses.filter(r=>r.status===200).length,1,'only one submit');eq(e.inventory.reservations.length,1,'one stock reservation');ok(/^\\d+(?:\\.\\d{1,3})?$/.test(String(e.inventory.available_after)),'stock never negative');eq(e.orders.filter(o=>o.status==='Submitted').length,1,'one Submitted Order');eq(e.orders.filter(o=>o.status==='Draft').length,1,'loser Draft');});}"
+  },
+  {
+    "case_id": 40,
+    "scenario_source": "async()=>{await runHarness(['standalone-order-save-then-submit'],async e=>{eq(e.create_response.status,201,'standalone Order accepted');eq(e.draft.source_quote_number,null,'no source');eq(e.draft.status,'Draft','Draft initially');eq(e.inventory.calls_before_submit,[],'no Draft stock calls');eq(e.response.status,200,'submit success');eq(e.after.order.status,'Submitted','Inventory-confirmed transition');eq(e.inventory.reservations.length,1,'single reservation');});}"
+  },
+  {
+    "case_id": 45,
+    "scenario_source": "async()=>{await runHarness(['integrity-fixture-draft-referenced-downstream'],async e=>{eq(e.before.parent.status,'Draft','controlled integrity fixture');ok(e.before.source_claims.length>0,'actual downstream claim');eq(e.response.status,409,'guard rejects deletion');eq(e.after,e.before,'both records and claims unchanged');});}"
+  },
+  {
+    "case_id": 48,
+    "scenario_source": "async()=>{await runHarness(['eligible-admin-return','non-admin-return','current-trip','invoice-reference','prior-history-no-current-trip','history-unavailable','release-confirmed-rejection','release-committed-response-lost'],async(e,v)=>{if(v==='eligible-admin-return'){eq(e.response.status,200,'eligible admin succeeds');eq(e.after.order.status,'Draft','returned');eq(e.inventory.reservations,[],'confirmed release');}else if(v==='release-committed-response-lost'){ok(e.recovery.completed,'unknown release reconciled');eq(e.inventory.reservations.length,e.after.order.status==='Draft'?0:1,'consistent release recovery');}else{eq(e.response.status,Number(need('tc048_'+v.replace(/-/g,'_')+'_http')),'approved guard response');eq(e.after.order,e.before.order,'protected Order unchanged');}eq(e.after.customer_balance,e.before.customer_balance,'balance unchanged');});}"
+  },
+  {
+    "case_id": 49,
+    "scenario_source": "async()=>{await runHarness(['eligible-submitted-delete','current-trip','invoice-reference','prior-history-no-current-trip','release-confirmed-rejection','release-committed-response-lost'],async(e,v)=>{if(v==='eligible-submitted-delete'){eq(e.before.order.status,'Submitted','Submitted fixture');eq(e.response.status,200,'v8 eligible deletion');eq(e.after.order,null,'deleted');eq(e.inventory.reservations,[],'released');eq(e.after.source_claims,[],'source released');}else if(v==='release-committed-response-lost'){ok(e.recovery.completed,'release reconciled');eq(e.inventory.reservations.length,e.after.order===null?0:1,'consistent deletion/release');}else{eq(e.response.status,Number(need('tc049_'+v.replace(/-/g,'_')+'_http')),'approved guard');eq(e.after.order,e.before.order,'protected Order retained');}});}"
+  },
+  {
+    "case_id": 52,
+    "scenario_source": "async()=>{await runHarness(['failure-before-commit','reserve-commit-response-lost','release-commit-response-lost'],async(e,v)=>{if(v==='failure-before-commit'){eq(e.after.order.status,'Draft','no commit');eq(e.inventory.reservations,[],'no hold');}else{ok(e.recovery.completed,'unknown effect reconciled');ok(e.recovery.elapsed_ms<=Number(need('recovery_sla_ms')),'recovery deadline');eq(e.inventory.reservations.length,e.after.order.status==='Submitted'?1:0,'exactly consistent recovered state');ok(e.inventory.max_duplicate_reservations<=1,'no duplicate hold during retry');}eq(e.after.customer_balance,e.before.customer_balance,'no balance effect');});}"
+  },
+  {
+    "case_id": 64,
+    "scenario_source": "async()=>{await runHarness(['replace-source-success','clear-source-success','source-replacement-failure-before-commit'],async(e,v)=>{if(v==='source-replacement-failure-before-commit'){ok(e.response.status>=400,'injected failure surfaced');eq(e.after,e.before,'original values, version and claims retained');}else{eq(e.response.status,200,'source change accepted');eq(e.after.old_source_claims,[],'old claim released');if(v==='clear-source-success'){eq(e.after.target.source_number,null,'standalone after clear');eq(e.after.new_source_claims,[],'no replacement claim');}else{eq(e.after.target.source_number,e.new_source_number,'new source');eq(e.after.new_source_claims.length,1,'one new claim');}}eq(e.after.customer_balance,e.before.customer_balance,'no financial effect');});}"
+  },
+  {
+    "case_id": 74,
+    "scenario_source": "async()=>{await runHarness(['first-assignment-replay-and-next-update'],async e=>{eq(e.first.order.status,'In Progress','Draft Trip starts processing');ok(e.first.processing_started_at,'processing timestamp set');eq(e.replayed.processing_started_at,e.first.processing_started_at,'replay timestamp immutable');eq(e.after.processing_started_at,e.first.processing_started_at,'later update retains first timestamp');});}"
+  },
+  {
+    "case_id": 75,
+    "scenario_source": "async()=>{await runHarness(['cancel-then-replace-history'],async e=>{ok(e.cancelled.history.some(h=>h.assignment_id===e.first_assignment_id),'cancel retains history');ok(e.after.history.some(h=>h.assignment_id===e.first_assignment_id),'replacement retains original history');eq(e.after.current_assignment_id,e.replacement_assignment_id,'only replacement current');});}"
+  },
+  {
+    "case_id": 76,
+    "scenario_source": "async()=>{await runHarness(['four-line-delivery-coverage'],async e=>{eq(e.three_delivered_one_unassigned.order.status,'In Progress','unassigned line blocks closure');eq(e.all_assigned_one_pending.order.status,'In Progress','pending delivery blocks closure');eq(e.after.order.status,'Closed','all covered and delivered');eq(e.after.lines.length,4,'complete fixture');ok(e.after.lines.every(l=>l.trip_status==='Delivered'&&l.trip_assigned===true),'all covering Trips delivered');});}"
+  },
+  {
+    "case_id": 78,
+    "scenario_source": "async()=>{await runHarness(['unauthorized-assignment','unauthorized-cancellation','unauthorized-delivery'],async e=>{eq(e.response.status,403,'integration authorization');eq(e.after,e.before,'line/history/status/version/balances unchanged');});}"
+  },
+  {
+    "case_id": 79,
+    "scenario_source": "async()=>{await runHarness(['no-assignments','some-assigned','all-delivered','closed-duplicate','closed-authoritative-correction'],async(e,v)=>{if(v==='closed-authoritative-correction')eq(e.after.order.status,need('closed_correction_status'),'approved Closed correction');else if(v==='all-delivered'||v==='closed-duplicate')eq(e.after.order.status,'Closed','complete coverage');else eq(e.after.order.status,v==='no-assignments'?'Submitted':'In Progress','complete Order recalculated');for(const id of e.unaffected_delivered_line_ids)ok(e.after.lines.some(l=>l.line_id===id&&l.trip_status==='Delivered'),'unaffected Delivered reference retained');});}"
+  },
+  {
+    "case_id": 80,
+    "scenario_source": "async()=>{await runHarness(['assignment-replay','delivery-replay'],async e=>{eq(e.first.order.current_version,e.before.order.current_version+1,'first event increments once');eq(e.after,e.first,'replay has no assignment/history/version/financial effect');});}"
+  },
+  {
+    "case_id": 81,
+    "scenario_source": "async()=>{await runHarness(['missed-event-reconcile','out-of-order-event','closed-duplicate','closed-stale','closed-authoritative-correction'],async(e,v)=>{if(v==='closed-authoritative-correction')eq(e.after.order.status,need('closed_correction_status'),'approved correction policy');else eq(e.after.current_assignments,e.authoritative.current_assignments,'latest authoritative assignments');eq(e.after.invoices,e.before.invoices,'Invoices unchanged');eq(e.after.customer_balance,e.before.customer_balance,'balance unchanged');});}"
+  },
+  {
+    "case_id": 84,
+    "scenario_source": "async()=>{await runHarness(['assignment-wins-return','return-wins-assignment','assignment-wins-delete','delete-wins-assignment','prior-history-return','prior-history-delete'],async e=>{eq(e.incompatible_commits,1,'incompatible actions cannot both commit');eq(e.orphan_assignments,[],'no orphan Trip references');eq(e.unsafe_releases,[],'no unsafe Inventory release');ok(e.target_revalidated,'target guard rechecked under locks');});}"
+  },
+  {
+    "case_id": 85,
+    "scenario_source": "async()=>{await runHarness(['claimed-source-normal-mutation-guard','controlled-source-ineligible-before-invoice-submit'],async(e,v)=>{if(v==='claimed-source-normal-mutation-guard')eq(e.source_mutation.status,409,'normal source protected');else{eq(e.response.status,409,'defensive source guard');eq(e.after.invoice,e.before.invoice,'Invoice Draft unchanged');eq(e.after.customer_balance,e.before.customer_balance,'no balance increase');eq(e.after.source_claims,e.before.source_claims,'claims consistent');}});}"
+  },
+  {
+    "case_id": 91,
+    "scenario_source": "async()=>{await runHarness(['inventory-availability-unavailable','insufficient-stock'],async e=>{eq(e.create_response.status,201,'Quote saves without availability');eq(e.response.status,200,'Quote submits without availability');eq(e.after.quote.status,'Submitted','Submitted Quote');eq(e.inventory.availability_calls,[],'no availability query');eq(e.inventory.reservation_calls,[],'no reservation call');eq(e.inventory.reservations_after,e.inventory.reservations_before,'no new hold');});}"
+  },
+  {
+    "case_id": 98,
+    "scenario_source": "async()=>{await runHarness(['whole-line-T1-to-T2'],async e=>{eq(e.after.line.quantity,e.before.line.quantity,'full line quantity retained');eq(e.after.line.trip_reference,e.trip_T2,'current Trip replaced');eq(e.after.order.current_version,e.before.order.current_version+1,'one version increment');ok(e.after.history.some(h=>h.trip_reference===e.trip_T1),'T1 history retained');eq(e.return_to_draft_response.status,409,'processing history blocks return');});}"
+  },
+  {
+    "case_id": 105,
+    "scenario_source": "async()=>{await runHarness(['reservation-commit-then-OE-persistence-failure'],async e=>{ok(e.inventory.commit_confirmed,'reservation really committed before failure');ok(e.recovery.completed,'recovery completed');ok(e.recovery.elapsed_ms<=Number(need('recovery_sla_ms')),'recovery deadline');eq(e.inventory.reservations.length,e.after.order.status==='Submitted'?1:0,'one consistent recovered outcome');ok(e.inventory.max_duplicate_reservations<=1,'no duplicate during recovery');eq(e.after.customer_balance,e.before.customer_balance,'no balance effect');});}"
+  },
+  {
+    "case_id": 110,
+    "scenario_source": "async()=>{await runHarness(['fractional-0.100-plus-0.200'],async e=>{eq(e.inventory.line_quantities,['0.100','0.200'],'fractional setup');eq(e.inventory.requested,'0.300','exact aggregation');eq(e.inventory.available,'0.300','equal stock');eq(e.response.status,200,'fractional submit accepted');eq(e.inventory.reservations.length,1,'one hold');eq(e.inventory.reservations[0].quantity,'0.300','exact Decimal reservation');});}"
+  },
+  {
+    "case_id": 112,
+    "scenario_source": "async()=>{await runHarness(['unknown-line','foreign-company-Trip','mismatched-Trip-line','Quote-target','Invoice-target','Draft-Order-target'],async e=>{ok([400,403,404,409].includes(e.response.status),'integration bypass rejected with approved class');eq(e.after,e.before,'no integration data mutation');});}"
+  },
+  {
+    "case_id": 113,
+    "scenario_source": "async()=>{await runHarness(['concurrent-different-line-assignments','concurrent-different-line-deliveries'],async e=>{ok(e.barrier_reached_by_both,'server-coordinated overlap');ok(e.responses.every(r=>r.status>=200&&r.status<300),'both valid line operations commit');eq(e.after.order.current_version,e.before.order.current_version+2,'both mutation versions retained');eq(e.after.current_assignments,e.expected_current_assignments,'neither line update lost');const lines=e.after.lines;ok(Array.isArray(lines)&&lines.length>0,'complete Order lines observed');const all=lines.every(l=>l.trip_assigned===true&&l.trip_status==='Delivered');const any=lines.some(l=>l.trip_assigned===true);eq(e.after.order.status,all?'Closed':any?'In Progress':'Submitted','complete coverage recalculated independently');});}"
+  },
+  {
+    "case_id": 114,
+    "scenario_source": "async()=>{await runHarness(['T1-delivered-after-T2-replacement','T1-cancelled-after-T2-replacement'],async e=>{eq(e.after.current_assignments,e.before.current_assignments,'late T1 cannot overwrite T2');eq(e.after.order.status,e.before.order.status,'no stale-event status regression');eq(e.after.history,e.before.history,'history retained');});}"
+  },
+  {
+    "case_id": 117,
+    "scenario_source": "async()=>{await runHarness(['before-business-midnight','after-business-midnight','leap-year-due-dates','year-end-due-date','invalid-leap-day','future-payment'],async(e,v)=>{if(v==='leap-year-due-dates')eq(e.due_dates,['2028-02-28','2028-03-14','2028-03-29'],'0/15/30 calendar-day additions');else if(v==='year-end-due-date')eq(e.due_date,'2027-01-15','year boundary');else if(v==='invalid-leap-day'||v==='future-payment'){eq(e.response.status,400,'invalid date rejected');eq(e.after,e.before,'atomic date rejection');}else eq(e.default_date,e.controlled_business_date,'configured timezone clock default');});}"
+  }
+]
