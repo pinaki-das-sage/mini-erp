@@ -255,6 +255,17 @@ legend {
 .sales-home-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 214px), 1fr)); }
 .sales-home-cards .button { display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 180px; height: 40px; flex-shrink: 0; align-self: flex-start; margin-top: auto; padding: 0; text-align: center; white-space: nowrap; }
 .sales-customer-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+main:has(.sales-customer-list) { box-sizing: border-box; width: 100%; }
+.sales-customer-list { min-width: 0; max-width: 100%; }
+.sales-customer-table { table-layout: fixed; min-width: 56rem; }
+.sales-customer-table .customer-code-column { width: 14rem; }
+.sales-customer-table .customer-city-column { width: 10rem; }
+.sales-customer-table .customer-status-column { width: 8rem; }
+.sales-customer-table .customer-balance-column { width: 13rem; }
+.sales-customer-table th { white-space: nowrap; }
+.sales-customer-table td { overflow-wrap: anywhere; vertical-align: top; }
+.sales-customer-table td:first-child, .sales-customer-table td:last-child { white-space: nowrap; overflow-wrap: normal; }
+.sales-customer-table td:last-child { font-variant-numeric: tabular-nums; }
 .sales-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 1.25rem; margin-top: 1rem; }
 .sales-pagination > * { white-space: nowrap; }
 .sales-pagination a { text-decoration: none; padding: .4rem 0; }
