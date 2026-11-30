@@ -69,9 +69,14 @@ final readonly class ReservationWeb
                     $detail['sales_order_id'], $detail['sales_line_id'], $detail['product_id']);
             });
             if ($isApi) { return ['status' => 200, 'result' => $result]; }
+            if ($result['trip_id'] !== null && $result['trip_line_id'] !== null) {
+                $result['trip_line'] = $transactions->run(fn (TransactionContext $tx): ?array => (new LogisticsTripLookup($this->connection))
+                    ->getTripLine($actor, $tx, $result['trip_id'], $result['trip_line_id']));
+            }
             $result['product_url'] = $this->paths->url('/modules/inventory/products/' . $result['product_id']);
             $result['list_url'] = $this->paths->url('/modules/inventory/reservations');
             $result['same_line_url'] = $result['list_url'] . '?' . http_build_query(['sales_order_id' => $result['sales_order_id']]);
+            $result['trip_url'] = $result['trip_id'] === null ? null : '#trip-line-details';
             return ['view' => 'inventory/reservations/detail.tpl', 'title' => 'Reservation #' . $result['reservation_id'], 'data' => $result];
         } catch (AppError $error) {
             if ($isApi) { throw $error; }

@@ -35,6 +35,18 @@ final class ReservationWebTest extends TestCase
         $db->method('query')->willReturnCallback(static function (string $sql, array $params = []) use ($rows, $total, $granted, $unitLabel): array {
             if (str_contains($sql, 'FROM ME_OBJECTS')) { return [['ACTIVE' => 1, 'ALLOW_READ' => 1]]; }
             if (str_contains($sql, 'FROM ME_USER_PERMISSIONS')) { return $granted ? [['USER_ID' => 'tester']] : []; }
+            if (str_contains($sql, 'FROM ME_LOG_TRIP_LINES L')) {
+                self::assertSame(102, $params['trip_id']);
+                self::assertSame(103, $params['trip_line_id']);
+                return [['ID' => 103, 'TRIP_ID' => 102, 'SALES_LINE_ID' => 1195, 'PRODUCT_ID' => 243, 'QUANTITY' => 2,
+                    'TOTAL_WEIGHT' => '0.200', 'LINE_LOAD' => '0.200', 'CREATED_AT' => '2026-11-27 13:12:56',
+                    'UPDATED_AT' => '2026-11-27 13:12:56', 'TRIP_CODE' => 'TR-102', 'STATUS' => 'C', 'SALES_ORDER_ID' => 61,
+                    'VEHICLE_ID' => 7, 'DRIVER_ID' => null, 'PLANNED_DEPARTURE_AT' => '2026-11-27 13:11:00',
+                    'CANCELLATION_REASON' => null, 'LINE_NUMBER' => 3, 'DESCRIPTION' => 'Demo washer', 'SALE_QUANTITY' => 2,
+                    'UNIT_PRICE' => 10, 'PRODUCT_NAME' => 'Demo Washer', 'SKU' => 'DEMO-WASHER', 'WAREHOUSE_ID' => 'W01',
+                    'UNIT_LABEL' => 'unit', 'UNIT_WEIGHT_GRAMS' => 100, 'ON_HAND' => 1016, 'RESERVED' => 6,
+                    'STOCK_UPDATED_AT' => '2026-11-27 14:25:06']];
+            }
             if (str_contains($sql, 'FROM ME_LOG_TRIPS')) {
                 self::assertSame(1, $params['company_id']);
                 return [['CLAIMED_QUANTITY' => 2, 'INVALID_LINES' => 0]];
@@ -211,6 +223,23 @@ final class ReservationWebTest extends TestCase
         $web = new ReservationWeb($db, new WebPath());
         self::assertSame(405, $web->handle('POST', '/modules/inventory/reservations/22', [], $this->actor())['status']);
         self::assertSame(400, $web->handle('GET', '/modules/inventory/reservations/22', [], $this->actor(), ['simulated_claimed_quantity' => '0'])['status']);
+    }
+
+    public function testSmartyLinksDispatchedTripReferencesToTheTripLineCard(): void
+    {
+        $row = ['TRIP_ID' => 102, 'TRIP_LINE_ID' => 103] + $this->row(22, 'DISPATCHED');
+        $db = $this->connection([$row], 1);
+        $web = new ReservationWeb($db, new WebPath('/lab'));
+        $renderer = new Renderer(new WebPath('/lab'));
+        $page = $web->handle('GET', '/modules/inventory/reservations/22', [], $this->actor());
+        $html = $renderer->render($page['view'], $page['title'], 'csrf', $page['data'] + ['actor' => $this->actor()]);
+        self::assertStringContainsString('<a href="#trip-line-details">102</a>', $html);
+        self::assertStringContainsString('<a href="#trip-line-details">103</a>', $html);
+        self::assertStringContainsString('id="trip-line-details"', $html);
+        foreach (['Line ID', 'TR-102', 'Demo Washer', 'DEMO-WASHER', 'W01', '1010', '2026-11-27 14:25:06'] as $expected) {
+            self::assertStringContainsString($expected, $html);
+        }
+        self::assertStringNotContainsString('/trips/', $html);
     }
 
     public function testSmartyRendersActualClaimsAndEscapesErrorText(): void
