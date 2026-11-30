@@ -21,7 +21,8 @@
     "psr-4": {"MiniErp\\": "src/"}
   },
   "autoload-dev": {
-    "psr-4": {"MiniErp\\Tests\\": "tests/"}
+    "psr-4": {"MiniErp\\Tests\\": "tests/"},
+    "exclude-from-classmap": ["/tests/api/sales-oe/qa-service/"]
   },
   "scripts": {
     "test": "@php vendor/bin/phpunit --testsuite unit",

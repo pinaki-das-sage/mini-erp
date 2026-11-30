@@ -1,5 +1,11 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {normalize,matrix}=require('../scripts/report.cjs');
+test('standalone QA helpers are excluded from Composer class discovery without disabling PHP tests',()=>{
+ const fs=require('node:fs'),path=require('node:path');const composer=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../../../composer.json')));
+ assert.equal(composer['autoload-dev']['psr-4']['MiniErp\\Tests\\'],'tests/');
+ assert.deepEqual(composer['autoload-dev']['exclude-from-classmap'],['/tests/api/sales-oe/qa-service/']);
+ assert(composer.scripts.test.includes('--testsuite unit'));
+});
 test('report sanitizer excludes Login credentials, token responses and authorization headers',()=>{
  const result=normalize({runCompletionTime:'2026-11-30T08:05:32Z',results:[{results:[{path:'Setup/Login',status:'completed',request:{headers:{Authorization:'Bearer private'},data:{password:'private'}},response:{status:200,data:{result:{access_token:'private'}}},testResults:[]}]}]});
  assert(!JSON.stringify(result).includes('private'));assert.equal(result.requests[0].state,'PASSED');
