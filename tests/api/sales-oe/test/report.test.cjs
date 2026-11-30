@@ -23,3 +23,16 @@ test('one failed step fails its case while mixed skipped/passed variants stay pa
  const make=(id,state)=>({case_ids:[id],state,path:'TC'+id,tests:[]});
  const rows=matrix(source,{requests:[make(48,'PASSED'),make(48,'FAILED'),make(53,'PASSED'),make(53,'SKIPPED')]},{entries:[]});assert.deepEqual(rows.map(r=>r.execution_result),['FAILED','PARTIAL_EXECUTION']);
 });
+test('failure text and nested API errors are redacted, including pre-sanitized input',()=>{
+ const {sanitize}=require('../scripts/report.cjs');
+ const raw={results:[{results:[{path:'TC019-scenario',status:'completed',response:{status:401,data:{error:{message:'Bad ****** Authorization: ******',detail:{password:'hunter2',token:'abc123'}}}},testResults:[{description:'TC019 ******',status:'fail',error:'got ******'}]}]}]};
+ for(const run of [normalize(raw),normalize({schema:'sales-oe-sanitized-run-v1',requests:JSON.parse(JSON.stringify(normalize(raw).requests).replace('[REDACTED]','hunter2'))})]){
+  const text=JSON.stringify(run);assert(!text.includes('hunter2'));assert(!text.includes('abc123'));
+ }
+ assert.equal(sanitize({message:'Supply an API bearer token.'}).message,'Supply an API bearer token.');
+});
+test('native runs keep native coverage limitations',()=>{
+ const {loadMetadata}=require('../scripts/report.cjs');
+ const meta=loadMetadata({requests:[{path:'04 Validation variants\\N0119-BLOCKED-TC118-x'}]});
+ const e=meta.entries.find(x=>x.case_id===118);assert(/PARTIAL/.test(e.implementation));assert(e.coverage_limitation);
+});

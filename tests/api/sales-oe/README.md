@@ -12,7 +12,7 @@ The result workbook, CSV and JSON give a row for each spreadsheet case. Original
 
 ## Collections
 
-* `executed-native-collection/`: the 432-request source collection corresponding to the selected report, with a credential-free environment template. Its whole-number substitutions and blocked cases are recorded by its coverage metadata.
+* `executed-native-collection/`: the 432-request source collection corresponding to the selected report, with a credential-free environment template. Its bundled N0119 (TC118 aggregate overflow) request is a skipped placeholder, whereas the selected run recorded HTTP 400 with two passing checks for it, so the bundle is not an exact snapshot of the requests executed; `results/latest/run.json` is the authoritative record for N0119. Its whole-number substitutions and blocked cases are recorded by its coverage metadata.
 * `collection/`: the updated **Mini ERP API UPDATE** collection, 116 requests, including the tested current-API fixture fixes and intentional-skip policy. Its results are not the selected execution evidence.
 * `spreadsheet-collection/`: expanded definitions covering every reviewed case ID, 333 scenario entries plus Login and a strict coverage gate. The 84 scenarios ported to the active collection carry the latest fixes. Remaining definitions have not all been executed. Fractional quantities, standalone documents, contract differences and controlled integration tests can fail or remain blocked. This is not an all-green collection.
 * `qa-service/`: partial Oracle-backed fixture orchestration. Local service tests do not replace real Oracle or HTTP integration runs. The newer GitHub main source contains Logistics code absent from the older development copy; its writers still need integration with the fixture service and Oracle validation. No test environment, accounts or fixtures have been provisioned by this package.
@@ -33,7 +33,7 @@ These commands parse collections, compile scripts, verify all 118 IDs and test r
 
 Open the chosen collection in Bruno, configure its environment with a real API URL, company, credentials, business date, Product and Warehouse, then run Login first with one iteration and parallel execution off. Enter passwords and harness tokens through Bruno Secrets; never commit them. The full spreadsheet collection additionally needs the role, company, Inventory, clock and Logistics prerequisites documented by each case. Initial setup templates contain placeholders.
 
-After exporting the Bruno HTML/JSON report, regenerate the traceable JSON and CSV:
+After exporting the Bruno HTML/JSON report, regenerate the traceable JSON and CSV (this also removes any previous `Sales-OE-118-Execution-Results.xlsx` from the output directory because it would describe a different run; supply a matching workbook separately). Native-collection runs (detected from `N0000-` request names) use the native coverage limitations, other runs use the updated collection's metadata:
 
 ```sh
 npm run report -- /private/path/report.html results/latest
