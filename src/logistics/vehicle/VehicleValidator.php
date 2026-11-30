@@ -125,8 +125,16 @@ final class VehicleValidator
 
     private function capacity(mixed $value): string
     {
-        if (!is_string($value) || !preg_match('/^[0-9]{1,9}(?:\.[0-9]{1,3})?$/D', $value) || !preg_match('/[1-9]/', $value)) {
+        if (!is_string($value) || !preg_match('/^[0-9]{1,9}(?:\.[0-9]{1,3})?$/D', $value)) {
             throw new AppError('VALIDATION_ERROR', 'capacity must be a positive KG decimal string with at most 9 integer digits and 3 decimal places.', 400);
+        }
+        [$whole, $fraction] = array_pad(explode('.', $value, 2), 2, '');
+        $grams = (int) $whole * 1000 + (int) str_pad($fraction, 3, '0');
+        if ($grams < 5000) {
+            throw new AppError('VALIDATION_ERROR', 'Min Limit is 5KGs', 400);
+        }
+        if ($grams > 2000000) {
+            throw new AppError('VALIDATION_ERROR', 'Max Limit is 2000KGs', 400);
         }
         return $value;
     }

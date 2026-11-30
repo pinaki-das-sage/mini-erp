@@ -146,7 +146,7 @@ paths:
                       maxLength: 40
                       example: KA01AB1234
                     capacity:
-                      $ref: '#/components/schemas/PositiveKilograms'
+                      $ref: '#/components/schemas/VehicleCapacity'
                     description:
                       type: [ string, 'null' ]
                       maxLength: 255
@@ -520,6 +520,8 @@ paths:
                 trip_code:
                   type: integer
                   minimum: 1
+                  maximum: 999999999
+                  description: Positive Trip code with at most nine digits; cannot change after creation.
                   example: 1001
                 vehicle_id:
                   type: integer
@@ -1229,7 +1231,7 @@ paths:
                       type: string
                       maxLength: 40
                     capacity:
-                      $ref: '#/components/schemas/PositiveKilograms'
+                      $ref: '#/components/schemas/VehicleCapacity'
                     description:
                       type: [ string, 'null' ]
                       maxLength: 255
@@ -1255,7 +1257,13 @@ paths:
     post:
       tags:
         - Logistics - Vehicles
-      summary: Delete a never-used vehicle
+      summary: Soft-delete a vehicle by making it inactive
+      description: >
+        Retains the vehicle row and trip history. Sets is_active to F and returns
+        assignment_status UNAVAILABLE. A same-company Draft or Dispatched Trip
+        blocks deletion with HTTP 409 RESOURCE_IN_USE and no changes. Delivered
+        or Cancelled history does not block soft deletion. Repeating the request
+        for an inactive, unassigned vehicle succeeds without another update.
       operationId: deleteVehicle
       requestBody:
         required: true
@@ -1265,11 +1273,11 @@ paths:
               $ref: '#/components/schemas/VehicleCommand'
       responses:
         '200':
-          description: Vehicle deleted
+          description: Vehicle deactivated; record and history retained
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericSuccess'
+                $ref: '#/components/schemas/VehicleDeleteEnvelope'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1497,6 +1505,7 @@ components:
 
     VehicleCapacity:
       type: string
+      description: Capacity from 5 to 2000 KG inclusive, with at most three decimal places. Below the minimum returns VALIDATION_ERROR with "Min Limit is 5KGs"; above the maximum returns "Max Limit is 2000KGs".
       pattern: '^(?=.*[1-9])[0-9]{1,9}(?:\.[0-9]{1,3})?$'
       example: '30.000'
 
@@ -1518,8 +1527,8 @@ components:
           maxLength: 255
         capacity:
           type: number
-          minimum: 0.001
-          maximum: 999999999.999
+          minimum: 5
+          maximum: 2000
           multipleOf: 0.001
           description: Capacity in kilograms; returned from the Vehicle service as a JSON number.
         is_active:
@@ -1527,7 +1536,8 @@ components:
           enum: [ 'T', 'F' ]
         assignment_status:
           type: string
-          enum: [ AVAILABLE, ASSIGNED ]
+          enum: [ AVAILABLE, ASSIGNED, UNAVAILABLE ]
+          description: UNAVAILABLE when is_active is F; displayed as a dash in the vehicle UI.
 
     Driver:
       type: object

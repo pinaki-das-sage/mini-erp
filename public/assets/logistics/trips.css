@@ -214,3 +214,5 @@
     justify-content: flex-end;
   }
 }
+/* Saved trip codes remain visible for identification, but cannot be edited. */
+.logistics-planner input[readonly] { background: #edf2f6; color: #53677a; }

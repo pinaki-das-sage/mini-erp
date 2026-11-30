@@ -29,7 +29,7 @@ export function initDrivers(context) {
       textCell(row, getField(driver, 'phone'));
       stackedCell(row, driver.licence_number, driver.licence_expiry ? `Expires ${driver.licence_expiry}` : 'Expiry not recorded');
       activeCell(row, getField(driver, 'isactive'));
-      textCell(row, { ASSIGNED: 'Assigned', AVAILABLE: 'Available' }[driver.assignment_status] || '-');
+      textCell(row, driver.isactive === 'F' ? '-' : ({ ASSIGNED: 'Assigned', AVAILABLE: 'Available' }[driver.assignment_status] || '-'));
       const actionsCell = document.createElement('td');
       actionsCell.className = 'logistics-actions';
       actionsCell.append(makeButton('View', 'button-secondary', () => openRecord('drivers', driver.id)));
@@ -37,7 +37,12 @@ export function initDrivers(context) {
         actionsCell.append(makeButton('Edit', 'button-secondary', () => openDriverDialog('update', driver.id)));
       }
       if (capabilities.drivers.delete) {
-        actionsCell.append(makeButton('Delete', 'button-danger', () => deleteDriver(driver)));
+        const inactive = driver.isactive === 'F';
+        const assigned = driver.assignment_status === 'ASSIGNED';
+        const deleteButton = makeButton('Delete', 'button-danger', () => deleteDriver(driver));
+        deleteButton.disabled = inactive || assigned;
+        deleteButton.title = inactive ? 'Driver is already inactive.' : assigned ? 'Assigned drivers cannot be deleted.' : 'Delete or deactivate this driver profile.';
+        actionsCell.append(deleteButton);
       }
       if (actionsCell.children.length === 0) actionsCell.textContent = '-';
       row.append(actionsCell);
@@ -48,9 +53,20 @@ export function initDrivers(context) {
 
   const driverDialog = document.querySelector('#driver-dialog');
   const driverForm = document.querySelector('#driver-form');
+  // Apply hints here too so older server-rendered templates still show them.
+  for (const [name, placeholder] of Object.entries({
+    driver_code: 'e.g. DRV001',
+    first_name: 'e.g. Ravi',
+    last_name: 'e.g. Kumar',
+    phone: 'e.g. +91 9876543210',
+    licence_number: 'e.g. KA01-DL-123456',
+  })) {
+    driverForm.elements[name].placeholder = placeholder;
+  }
   const driverSubmit = document.querySelector('#driver-submit-button');
   const driverUserSelect = driverForm.elements.user_id;
   const driverUserSearch = document.querySelector('#driver-user-search');
+  driverUserSearch.placeholder = 'Search by username or display name';
   const driverUserStatus = document.querySelector('#driver-user-status');
   const searchDriverUsersButton = document.querySelector('#search-driver-users');
   const setDriverUserMessage = (message) => { driverUserStatus.textContent = message; };
@@ -59,7 +75,7 @@ export function initDrivers(context) {
     driverUserSelect.replaceChildren();
     const unlinked = document.createElement('option');
     unlinked.value = '';
-    unlinked.textContent = 'No linked user';
+    unlinked.textContent = driverForm.dataset.mode === 'create' ? 'Select a user (optional)' : 'No linked user';
     driverUserSelect.append(unlinked);
     if (currentDriverUser) {
       const selected = document.createElement('option');
@@ -82,7 +98,7 @@ export function initDrivers(context) {
       driverUserSelect.replaceChildren();
       const unlinked = document.createElement('option');
       unlinked.value = '';
-      unlinked.textContent = 'No linked user';
+      unlinked.textContent = driverForm.dataset.mode === 'create' ? 'Select a user (optional)' : 'No linked user';
       driverUserSelect.append(unlinked);
       if (currentDriverUser) {
         const selected = document.createElement('option');
@@ -122,6 +138,11 @@ export function initDrivers(context) {
     currentDriverUser = null;
     driverForm.dataset.mode = mode;
     driverForm.dataset.driverId = driverId === null ? '' : String(driverId);
+    for (const name of ['driver_code', 'licence_number']) {
+      const input = driverForm.elements[name];
+      input.closest('label').hidden = mode === 'update';
+      input.disabled = mode === 'update';
+    }
     document.querySelector('#driver-dialog-title').textContent = mode === 'create' ? 'Create Driver' : 'Edit Driver';
     driverSubmit.textContent = mode === 'create' ? 'Create Driver' : 'Save Driver';
     driverSubmit.disabled = true;
@@ -156,6 +177,7 @@ export function initDrivers(context) {
     if (!driverForm.reportValidity()) return;
     const userId = driverForm.elements.user_id.value;
     const payload = {
+      // Driver updates require the full profile, including the unchanged hidden identity fields.
       driver_code: driverForm.elements.driver_code.value.trim(),
       user_id: userId === '' ? null : Number(userId),
       first_name: driverForm.elements.first_name.value.trim(),
@@ -182,6 +204,7 @@ export function initDrivers(context) {
   });
 
   const deleteDriver = async (driver) => {
+    if (driver.isactive === 'F' || driver.assignment_status === 'ASSIGNED') return;
     if (!window.confirm(`Delete Driver ${driver.driver_code}? The server may preserve Driver history by deactivating the profile. Continue?`)) return;
     const button = [...document.querySelectorAll('#drivers-table-body button')].find((item) => {
       return item.textContent === 'Delete'
@@ -197,6 +220,7 @@ export function initDrivers(context) {
         setListMessage('drivers', `Driver ${driver.driver_code} removal completed. Profiles with trip history are deactivated.`);
       }
     } catch (error) {
+      if (error.status === 409) await loadList('drivers');
       setListMessage('drivers', errorMessage(error), true);
     } finally {
       if (actionRow?.isConnected) {
