@@ -59,12 +59,16 @@ final class DocumentPagesTest extends TestCase
         self::assertMatchesRegularExpression('/<select\b[^>]*name="lines\[0\]\[product_id\]"[^>]*required/s', $form['body']);
         self::assertStringContainsString('Test SKU — 163', $form['body']);
         self::assertStringNotContainsString('id="document-products"', $form['body']);
+        self::assertMatchesRegularExpression('/<select\b[^>]*name="customer_code"[^>]*required/s', $form['body']);
+        self::assertStringContainsString('Example Traders — CUST-001', $form['body']);
+        self::assertStringNotContainsString('id="document-customers"', $form['body']);
         $response = $pages->handle('POST', $base . '/new', $this->actor(), $this->quoteInput(), []);
         self::assertSame(303, $response['status']);
         $number = basename($response['headers']['Location']);
         $path = $base . '/' . $number;
         $edit = $pages->handle('GET', $path . '/edit', $this->actor(), [], []);
         self::assertStringContainsString('<option value="163" selected>Test SKU — 163</option>', $edit['body']);
+        self::assertStringContainsString('<option value="CUST-001" selected>Example Traders — CUST-001</option>', $edit['body']);
         $html = $pages->handle('GET', $path, $this->actor(), [], [])['body'];
         self::assertStringContainsString('&lt;Item&gt;', $html);
         self::assertStringContainsString('data-document-back', $html);
@@ -326,6 +330,19 @@ final class DocumentPagesTest extends TestCase
         $memory->documents = [];
         $html = $pages->handle('GET', '/modules/sales/orders/new', $this->actor(), [], [])['body'];
         self::assertStringContainsString('No eligible Submitted Quotes are available.', $html);
+    }
+
+    public function testCustomerDropdownRetainsRejectedCodeOutsideAvailableList(): void
+    {
+        $memory = new QuoteMemoryConnection();
+        $db = $this->connection($memory);
+        $pages = new DocumentPages($db, new WebPath(), 'csrf', 'quote', new QuoteService($db));
+        $input = $this->quoteInput();
+        $input['customer_code'] = 'CUST-MISSING';
+        $response = $pages->handle('POST', '/modules/sales/quotes/new', $this->actor(), $input, []);
+        self::assertSame(400, $response['status']);
+        self::assertStringContainsString('<option value="CUST-MISSING" selected>CUST-MISSING (not in available list)</option>', $response['body']);
+        self::assertStringNotContainsString('<option value="CUST-001" selected>', $response['body']);
     }
 
     public function testProductDropdownRetainsRejectedSelectionOutsideAvailableList(): void
