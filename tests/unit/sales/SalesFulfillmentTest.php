@@ -77,7 +77,7 @@ final class SalesFulfillmentTest extends TestCase
     {
         $setup = $this->setupOrder(); [$db, $provider, , $orders, $service, $order] = $setup;
         $assigned = $this->assign($setup);
-        self::assertSame('In Progress', $assigned['status']); self::assertSame(3, $assigned['current_version']);
+        self::assertSame('Submitted', $assigned['status']); self::assertSame(3, $assigned['current_version']);
         self::assertSame(4, $db->inventory->balances[163]['RESERVED']);
         $this->reject(fn () => $orders->action($this->actor(), $order['order_number'], 'return_to_draft', ['expected_version' => 3]), 'INVALID_STATE');
         $cancelled = (new TransactionManager($db))->run(function (TransactionContext $tx) use ($provider, $service, $order): array {
@@ -101,7 +101,8 @@ final class SalesFulfillmentTest extends TestCase
         $replay = (new TransactionManager($db))->run(fn (TransactionContext $tx): array =>
             $service->recordTripAssignment($tx, $this->actor(), $order['order_number'], $this->input($order, 2, 'trip-7-assign-1')));
         self::assertSame($first, $replay);
-        $this->dispatch($setup);
+        $dispatched = $this->dispatch($setup);
+        self::assertSame('In Progress', $dispatched['status']);
         self::assertSame(['ON_HAND' => 16, 'RESERVED' => 0], $db->inventory->balances[163]);
         $input = $this->input($order, 4, 'trip-7-deliver-1');
         $closed = (new TransactionManager($db))->run(function (TransactionContext $tx) use ($provider, $service, $order, $input): array {
@@ -200,7 +201,7 @@ final class SalesFulfillmentTest extends TestCase
             self::fail('Audit failure must roll back.');
         } catch (\MiniErp\shared\database\DatabaseError) {
             self::assertCount(2, $provider->assignments);
-            self::assertSame('In Progress', $orders->get($this->actor(), $order['order_number'])['status']);
+            self::assertSame('Submitted', $orders->get($this->actor(), $order['order_number'])['status']);
             self::assertSame(3, $orders->get($this->actor(), $order['order_number'])['current_version']);
             self::assertSame(4, $db->inventory->balances[163]['RESERVED']);
             self::assertCount(3, $db->inventory->sales->audit);

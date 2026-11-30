@@ -114,11 +114,26 @@ database/migrations/
     002_company_permissions.php
     003_multi_tenancy.php
     004_api_tokens.php
+    005_purchasing.php
+    006_drop_purchasing.php
+  004-sales/
+  005-logistics/
 ```
 
 Expected first run: `Oracle connection OK. Schema: ...`, then an `Applied:`
-line for shared. Repeating unchanged completed migrations reports
+line for each component. Repeating unchanged completed migrations reports
 `No pending shared migrations.`
+
+To target one discovered component, use `php bin/console.php migrate shared`
+(or another component name). The existing `--module=sales` form remains supported
+and applies shared migrations before sales. Target names are checked before any
+migration writes. A plain `migrate` runs all discovered components.
+
+Sales migrations retain their existing cross-module prerequisites: Inventory product
+tables must exist before `010_oe_inventory_product_reference.php`, and Logistics trip
+tables before `012_oe_logistics_trip_references.php`. Check those prerequisites on the
+approved schema before applying Sales migrations; these directory moves do not alter
+migration SQL or resolve circular cross-module deployment dependencies.
 
 For future modules, add a unique numbered folder such as `002-inventory` and
 numbered PHP files returning statement lists. Use sequences `001`-`999`,

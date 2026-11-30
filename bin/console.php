@@ -24,21 +24,21 @@ try {
     if (!in_array($command, ['doctor', 'migrate', 'bootstrap', 'seed', 'company:create'], true)) {
         throw new InvalidArgumentException('Unknown command.');
     }
-    $migrationModule = 'shared';
+    $migrationComponent = null;
+    $legacyModule = false;
     if ($command === 'migrate') {
-        $moduleProvided = false;
         foreach (array_slice($argv, 2) as $argument) {
             if (str_starts_with($argument, '--confirm-schema=')) {
                 continue;
             }
-            if (!str_starts_with($argument, '--module=') || $moduleProvided) {
-                throw new InvalidArgumentException('Usage: migrate [--module=shared|sales] [--confirm-schema=NAME]');
+            if ($migrationComponent !== null || (str_starts_with($argument, '-') && !str_starts_with($argument, '--module='))) {
+                throw new InvalidArgumentException('Usage: migrate [component | --module=component] [--confirm-schema=NAME].');
             }
-            $migrationModule = substr($argument, strlen('--module='));
-            if (!in_array($migrationModule, ['shared', 'sales'], true)) {
-                throw new InvalidArgumentException('Migration module must be shared or sales.');
+            $legacyModule = str_starts_with($argument, '--module=');
+            $migrationComponent = $legacyModule ? substr($argument, strlen('--module=')) : $argument;
+            if (!preg_match('/\A[a-z][a-z0-9_]{0,99}\z/D', $migrationComponent)) {
+                throw new InvalidArgumentException('Select a valid migration component.');
             }
-            $moduleProvided = true;
         }
     }
     if ($command === 'doctor' && in_array('--offline', $argv, true)) {
@@ -67,17 +67,18 @@ try {
     }
     echo 'Oracle connection OK. Schema: ' . $schema . "\n";
     if ($command === 'migrate') {
-        $component = null;
-        foreach (array_slice($argv, 2) as $argument) {
-            if (str_starts_with($argument, '--confirm-schema=')) {
-                continue;
-            }
-            if ($component !== null || str_starts_with($argument, '-')) {
-                throw new InvalidArgumentException('Usage: migrate [component] [--confirm-schema=NAME].');
-            }
-            $component = $argument;
+        $runner = new MigrationRunner($connection);
+        $root = dirname(__DIR__) . '/database/migrations';
+        $directories = $runner->directories($root);
+        if ($migrationComponent !== null && !isset($directories[$migrationComponent])) {
+            throw new AppError('MIGRATION_ERROR', 'Unknown migration component: ' . $migrationComponent, 503);
         }
-        $completed = (new MigrationRunner($connection))->applyAll(dirname(__DIR__) . '/database/migrations', $component);
+        $completed = [];
+        // Preserve the legacy --module command's shared prerequisite, after validating the target.
+        if ($legacyModule && $migrationComponent !== 'shared') {
+            $completed['shared'] = $runner->apply($directories['shared']);
+        }
+        $completed += $runner->applyAll($root, $migrationComponent);
         foreach ($completed as $name => $versions) {
             echo $versions === [] ? "No pending $name migrations.\n" : 'Applied: ' . implode(', ', $versions) . " (component: $name)\n";
         }

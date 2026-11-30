@@ -12,7 +12,7 @@ final class ConsoleMigrationTest extends TestCase
     {
         [$status, $output, $error, $writes] = $this->runConsole('success', '--module=sales', '--confirm-schema=FIXTURE_SCHEMA');
         self::assertSame(0, $status, $error);
-        self::assertStringContainsString('Applied sales migrations: 001_oe_permissions.php, 002_oe_customers.php, 003_oe_document_actions.php', $output);
+        self::assertStringContainsString('Applied: 001_oe_permissions.php, 002_oe_customers.php, 003_oe_document_actions.php', $output);
         $foundation = strpos($writes, 'CREATE TABLE ME_USERS');
         $permissions = strpos($writes, "VALUES ('sales.customers'");
         $customers = strpos($writes, 'CREATE TABLE ME_OE_CUSTOMERS');
@@ -41,7 +41,7 @@ final class ConsoleMigrationTest extends TestCase
         [$status, $output, $error, $writes] = $this->runConsole('sales_base_applied', '--module=sales');
         self::assertSame(0, $status, $error);
         self::assertStringContainsString('No pending shared migrations.', $output);
-        self::assertStringContainsString('Applied sales migrations: 003_oe_document_actions.php, 004_oe_customer_schema_update.php, 005_oe_documents.php, 006_oe_document_lines.php', $output);
+        self::assertStringContainsString('Applied: 003_oe_document_actions.php, 004_oe_customer_schema_update.php, 005_oe_documents.php, 006_oe_document_lines.php', $output);
         self::assertStringNotContainsString('CREATE TABLE ME_OE_CUSTOMERS', $writes);
         self::assertStringNotContainsString('DROP TABLE', $writes);
         self::assertStringContainsString('ALTER TABLE ME_OE_CUSTOMERS RENAME COLUMN ID TO RECORD#', $writes);
@@ -62,14 +62,14 @@ final class ConsoleMigrationTest extends TestCase
         [$status, $output, $error, $writes] = $this->runConsole('sales_upgrade_ddl_failure', '--module=sales');
         self::assertSame(1, $status);
         self::assertStringContainsString('Oracle operation failed (code 2266)', $error);
-        self::assertStringNotContainsString('Applied sales migrations:', $output);
+        self::assertStringNotContainsString('(component: sales)', $output);
         self::assertStringNotContainsString('CREATE TABLE ME_OE_DOCUMENTS', $writes);
         self::assertStringNotContainsString('CREATE TABLE ME_OE_DOCUMENT_LINES', $writes);
     }
 
-    public function testDefaultAndExplicitSharedDoNotApplySales(): void
+    public function testBothExplicitSharedFormsDoNotApplySales(): void
     {
-        foreach ([[], ['--module=shared']] as $arguments) {
+        foreach ([['shared'], ['--module=shared']] as $arguments) {
             [$status, $output, $error, $writes] = $this->runConsole('success', ...$arguments);
             self::assertSame(0, $status, $error);
             self::assertStringContainsString('Applied: 001_foundation.php', $output);
@@ -93,7 +93,7 @@ final class ConsoleMigrationTest extends TestCase
         [$status, $output, $error, $writes] = $this->runConsole($mode, ...$arguments);
         self::assertSame(1, $status);
         self::assertStringContainsString($message, $error);
-        self::assertStringNotContainsString('Applied sales migrations:', $output);
+        self::assertStringNotContainsString('(component: sales)', $output);
         self::assertStringNotContainsString("VALUES ('sales.customers'", $writes);
         self::assertStringNotContainsString('ME_OE_CUSTOMERS', $writes);
         if ($mode !== 'shared_ddl_failure' && $mode !== 'shared_incomplete') {
@@ -104,9 +104,9 @@ final class ConsoleMigrationTest extends TestCase
     public static function blockedMigrations(): array
     {
         return [
-            ['success', ['--module=inventory'], 'Migration module must be shared or sales.'],
-            ['success', ['--module=../sales'], 'Migration module must be shared or sales.'],
-            ['success', ['--module='], 'Migration module must be shared or sales.'],
+            ['success', ['--module=missing'], 'Unknown migration component'],
+            ['success', ['--module=../sales'], 'Select a valid migration component.'],
+            ['success', ['--module='], 'Select a valid migration component.'],
             ['success', ['--module=sales', '--module=shared'], 'Usage: migrate'],
             ['success', ['--modul=sales'], 'Usage: migrate'],
             ['success', ['--module=sales', '--confirm-schema=WRONG'], 'FORBIDDEN'],

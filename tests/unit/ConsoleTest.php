@@ -14,6 +14,8 @@ final class ConsoleTest extends TestCase
         self::assertSame(0, $status, $error);
         self::assertStringContainsString('Oracle connection OK. Schema: FIXTURE_SCHEMA', $output);
         self::assertStringContainsString('Applied: 001_foundation.php, 002_company_permissions.php', $output);
+        self::assertStringContainsString('(component: sales)', $output);
+        self::assertStringContainsString('(component: logistics)', $output);
         self::assertStringContainsString('CREATE TABLE ME_COMPANY', $writes);
         self::assertStringContainsString("SET STATUS = 'APPLIED'", $writes);
     }
@@ -51,6 +53,16 @@ final class ConsoleTest extends TestCase
         [$status, , $error, $writes] = $this->runConsole('success', 'migrate', 'missing');
         self::assertSame(1, $status);
         self::assertStringContainsString('Unknown migration component', $error);
+        self::assertSame('', $writes);
+    }
+
+    public function testPositionalComponentUsesDiscoveryWithoutRunningOtherComponents(): void
+    {
+        [$status, $output, $error, $writes] = $this->runConsole('migrations_applied', 'migrate', 'logistics');
+        self::assertSame(0, $status, $error);
+        self::assertStringContainsString('No pending logistics migrations.', $output);
+        self::assertStringNotContainsString('shared migrations', $output);
+        self::assertStringNotContainsString('sales migrations', $output);
         self::assertSame('', $writes);
     }
 

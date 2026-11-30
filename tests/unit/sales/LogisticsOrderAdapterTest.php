@@ -46,19 +46,20 @@ final class LogisticsOrderAdapterTest extends TestCase
         $mapping = [['line_id' => '123', 'trip_line_id' => '501']];
         foreach (['D' => 'assignment', 'S' => 'assignment', 'X' => 'cancellation', 'C' => 'delivery'] as $status => $event) {
             $db->status = $status;
-            $service->assertEvent($tx, $actor, $event, '11', '7', $mapping, 'event-1');
+            $service->assertEvent($tx, $actor, $event, '11', '7', $mapping, match ($status) { 'D' => 'logtrip_assignment_1', 'S' => 'logtrip_dispatch_1', 'X' => 'logtrip_cancellation_1', 'C' => 'logtrip_delivery_1' });
         }
         $db->eventActor = 'someone-else';
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'event-2'), 'FORBIDDEN');
-        $db->eventActor = $actor->id; $db->driverUser = 'another-driver';
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'event-2'), 'FORBIDDEN');
-        $db->driverUser = $actor->id; $db->timestamp = null;
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'event-2'), 'FORBIDDEN');
+        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_2'), 'FORBIDDEN');
+        $db->eventActor = '42'; $db->driverUser = 'another-driver';
+        $driver = new Actor($actor->id, $actor->username, [], 7);
+        $this->reject(fn () => $service->assertEvent($tx, $driver, 'delivery', '11', '7', $mapping, 'logtrip_delivery_2'), 'FORBIDDEN');
+        $db->driverUser = '42'; $db->timestamp = null;
+        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_2'), 'FORBIDDEN');
         $db->timestamp = '2026-11-25';
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', [], 'event-2'), 'INVALID_STATE');
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', [['line_id' => '123', 'trip_line_id' => '502']], 'event-2'), 'INVALID_STATE');
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'assignment', '11', '7', $mapping, 'event-2'), 'INVALID_STATE');
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '12', '7', $mapping, 'event-2'), 'NOT_FOUND');
+        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', [], 'logtrip_delivery_2'), 'INVALID_STATE');
+        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', [['line_id' => '123', 'trip_line_id' => '502']], 'logtrip_delivery_2'), 'INVALID_STATE');
+        $this->reject(fn () => $service->assertEvent($tx, $actor, 'assignment', '11', '7', $mapping, 'logtrip_assignment_2'), 'INVALID_STATE');
+        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '12', '7', $mapping, 'logtrip_delivery_2'), 'NOT_FOUND');
     }
 
     public function testInvalidFactsAndDuplicateClaimsDoNotBecomeZero(): void
@@ -97,8 +98,8 @@ final class LogisticsOrderAdapterTest extends TestCase
 final class LogisticsProviderConnection implements Connection
 {
     public string $status = 'D';
-    public string $eventActor = 'driver-user';
-    public string $driverUser = 'driver-user';
+    public string $eventActor = '42';
+    public string $driverUser = '42';
     public ?string $timestamp = '2026-11-25';
     public string $quantity = '2';
     public bool $duplicate = false;
@@ -107,13 +108,19 @@ final class LogisticsProviderConnection implements Connection
 
     public function query(string $sql, array $parameters = []): array
     {
+        $sql = preg_replace('/\s+/', ' ', $sql);
         if (str_contains($sql, 'FROM ME_OBJECTS')) {
             return $this->registered ? [['ACTIVE' => 1, 'ALLOW_CREATE' => 1, 'ALLOW_READ' => 1, 'ALLOW_UPDATE' => 1, 'ALLOW_DELETE' => 1]] : [];
         }
-        if (str_contains($sql, 'FROM ME_USER_PERMISSIONS')) { return []; }
+        if (str_contains($sql, 'FROM ME_USER_PERMISSIONS')) {
+            return $parameters['user_id'] === 'driver-user' && $parameters['company_id'] === 7 ? [['USER_ID' => 'driver-user']] : [];
+        }
         TestCase::assertArrayHasKey('company_id', $parameters);
         if ($this->fail) { throw new DatabaseError(942); }
         if ($parameters['company_id'] !== 7 || isset($parameters['order_id']) && $parameters['order_id'] !== '11') { return []; }
+        if (str_contains($sql, 'FROM ME_USERS')) {
+            return $parameters['user_id'] === 'driver-user' ? [['ID' => 42]] : [];
+        }
         if (str_contains($sql, 'DRIVER_USER_ID')) {
             if ($parameters['trip_id'] !== '7') { return []; }
             return [['ID' => 7, 'STATUS' => $this->status, 'SALES_ORDER_ID' => 11,

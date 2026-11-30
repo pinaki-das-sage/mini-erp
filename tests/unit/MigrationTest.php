@@ -230,7 +230,8 @@ final class MigrationTest extends TestCase
         $runner = new MigrationRunner($this->createMock(Connection::class));
 
         $plan = $runner->plan(dirname(__DIR__, 2) . '/database/migrations/001-shared');
-        self::assertCount(4, $plan);
+        self::assertSame(['001_foundation.php', '002_company_permissions.php', '003_multi_tenancy.php',
+            '004_api_tokens.php', '005_purchasing.php', '006_drop_purchasing.php'], array_column($plan, 'version'));
         self::assertTrue((bool) array_filter($plan[1]['statements'], fn (string $sql) => str_starts_with($sql, 'INSERT INTO ME_OBJECTS')));
     }
 

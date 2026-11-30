@@ -111,7 +111,9 @@ final class RendererTest extends TestCase
         self::assertStringNotContainsString('data-operation="permissions"', $admin);
         foreach (['inventory', 'purchasing', 'sales', 'logistics'] as $module) {
             $html = $renderer->render($module . '/index.tpl', 'Module', 'csrf', ['actor' => $actor, 'module' => $module]);
-            self::assertStringContainsString('This is the ' . $module . ' team', $html);
+            self::assertStringContainsString('href="/training/modules/' . $module . '"', $html);
+            self::assertStringContainsString('action="/training/logout"', $html);
+            self::assertStringContainsString('name="csrf_token" value="csrf"', $html);
         }
     }
 
