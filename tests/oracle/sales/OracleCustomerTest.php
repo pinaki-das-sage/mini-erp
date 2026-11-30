@@ -31,6 +31,7 @@ final class OracleCustomerTest extends TestCase
         $actor = new Actor($admins[0]['ID'], $admins[0]['USERNAME'], [], (int) $admins[0]['COMPANY_ID'], true);
         $prefix = 'ct-' . bin2hex(random_bytes(6));
         $input = ['action_reference' => $prefix . '-create', 'customer_name' => $prefix,
+            'email_address' => $prefix . '@example.com', 'phone_number' => '+91 98765 43210',
             'billing_address_line_1' => 'Test address', 'city' => 'Test city', 'country' => 'India', 'postal_code' => '001234'];
         $service = new CustomerService($db);
         $observer = OciConnection::connect($config);
@@ -49,7 +50,8 @@ final class OracleCustomerTest extends TestCase
             self::assertNotNull($stored[0]['WHENCREATED']);
             self::assertNotNull($stored[0]['WHENMODIFIED']);
             self::assertSame($created, $service->create($actor, $input));
-            $second = $service->create($actor, [...$input, 'action_reference' => $prefix . '-second-create', 'customer_name' => 'Second Customer']);
+            $second = $service->create($actor, [...$input, 'action_reference' => $prefix . '-second-create',
+                'customer_name' => 'Second Customer', 'email_address' => $prefix . '-second@example.com']);
             $createdIds[] = $second['id'];
             self::assertNotSame($created['customer_code'], $second['customer_code']);
             $patch = ['action_reference' => $prefix . '-patch', 'is_active' => 'F', 'notes' => ''];

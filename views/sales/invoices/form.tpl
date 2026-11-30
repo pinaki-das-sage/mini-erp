@@ -10,15 +10,15 @@
             <p>Create a Draft Invoice from a Submitted Order that has no Invoice. Its saved details and item lines will be copied.</p>
             <label>
                 Submitted Order number *
-                <input type="text" name="source_order_number" maxlength="20" required
-                       pattern="[A-Za-z0-9_-]{ldelim}1,20{rdelim}" list="invoice-order-options"
-                       value="{$data.invoice.source_order_number}" placeholder="SO-000000000000001">
+                <select name="source_order_number" required>
+                    <option value="">Select a Submitted Order</option>
+                    {foreach $data.orders as $order}
+                        <option value="{$order.order_number}" {if $data.invoice.source_order_number === $order.order_number}selected{/if}>{$order.order_number} — {$order.customer_name} — {$order.document_total}</option>
+                    {/foreach}
+                </select>
             </label>
-            <datalist id="invoice-order-options">
-                {foreach $data.orders as $order}
-                    <option value="{$order.order_number}">{$order.customer_name} - {$order.document_total}</option>
-                {/foreach}
-            </datalist>
+            {if !$data.orders}<p>No eligible Submitted Orders are available.</p>{/if}
+            <small>Shows up to 100 Submitted Orders that are not already linked to an Invoice.</small>
             <p>The Customer, items, quantities, prices and payment terms come from the Order.</p>
         {else}
             <input type="hidden" name="expected_version" value="{$data.expectedVersion}">
