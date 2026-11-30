@@ -27,10 +27,22 @@
                 </dl>
             {else}
                 <div class="document-grid">
-                    <label>Customer code *<input name="customer_code" value="{$data.document.customer_code}" maxlength="20" list="document-customers" required></label>
+                    <label>Customer *
+                        <select name="customer_code" required>
+                            <option value="">Select a customer</option>
+                            {assign var=selectedCustomerFound value=false}
+                            {foreach $data.customers as $customer}
+                                {if $data.document.customer_code === $customer.CUSTOMER_CODE}{assign var=selectedCustomerFound value=true}{/if}
+                                <option value="{$customer.CUSTOMER_CODE}" {if $data.document.customer_code === $customer.CUSTOMER_CODE}selected{/if}>{$customer.CUSTOMER_NAME} — {$customer.CUSTOMER_CODE}</option>
+                            {/foreach}
+                            {if $data.document.customer_code !== '' && !$selectedCustomerFound}
+                                <option value="{$data.document.customer_code}" selected>{$data.document.customer_code} (not in available list)</option>
+                            {/if}
+                        </select>
+                    </label>
                     <input type="hidden" name="warehouse_id" value="W01">
                 </div>
-                <datalist id="document-customers">{foreach $data.customers as $customer}<option value="{$customer.CUSTOMER_CODE}">{$customer.CUSTOMER_NAME}</option>{/foreach}</datalist>
+                {if !$data.customers}<p>No active customers are available in the list.</p>{/if}
             {/if}
             <div class="document-grid">
                 {if $data.kind === 'quote'}
