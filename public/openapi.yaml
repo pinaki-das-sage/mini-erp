@@ -133,9 +133,12 @@ paths:
           application/json:
             schema:
               allOf:
-                - $ref: '#/components/schemas/VehicleCommand'
+                - $ref: "#/components/schemas/VehicleCommand"
                 - type: object
-                  required: [ vehicle_code, registration_number, capacity ]
+                  required:
+                    - vehicle_code
+                    - registration_number
+                    - capacity
                   properties:
                     vehicle_code:
                       type: integer
@@ -145,70 +148,97 @@ paths:
                       type: string
                       maxLength: 40
                       example: KA01AB1234
+                      minLength: 1
+                      description: Trimmed and uppercased; 1?40 bytes without control characters.
                     capacity:
-                      $ref: '#/components/schemas/VehicleCapacity'
+                      $ref: "#/components/schemas/VehicleCapacity"
                     description:
-                      type: [ string, 'null' ]
+                      type:
+                        - string
+                        - "null"
                       maxLength: 255
+                      description: Optional description; at most 255 bytes.
                     is_active:
                       type: string
-                      default: "T"
+                      default: T
+                      enum:
+                        - T
+                        - F
+              unevaluatedProperties: false
       responses:
-        '201':
+        "201":
           description: Vehicle created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VehicleEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/VehicleEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      description: Creates a company-scoped Vehicle. capacity is a decimal string from 5 to 2000 KG inclusive;
+        response capacity is a JSON number. action_reference is optional. Vehicle code and registration must be
+        unique within the company.
+      x-permission: logistics.vehicles:create
     get:
       tags:
         - Logistics - Vehicles
       summary: List vehicles
       operationId: listVehicles
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
-        '200':
+        "200":
           description: Paged vehicle list
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VehicleListEnvelope'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: "#/components/schemas/VehicleListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      description: Company-scoped pagination only; search, active and assignment_status query filters are not
+        supported. Inactive Vehicles return UNAVAILABLE; active Vehicles are ASSIGNED for a Draft or Dispatched
+        Trip and AVAILABLE otherwise. The UI displays inactive availability as a dash.
+      x-permission: logistics.vehicles:read
 
   /logistics/vehicles/{id}:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     get:
       tags:
         - Logistics - Vehicles
       summary: Get a vehicle
       operationId: getVehicle
       responses:
-        '200':
+        "200":
           description: Vehicle details and availability
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VehicleEnvelope'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/VehicleEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      x-permission: logistics.vehicles:read
 
   /logistics/drivers:
     post:
-      tags: [ "Logistics - Drivers" ]
+      tags:
+        - Logistics - Drivers
       summary: Create a driver profile
       operationId: createDriver
       requestBody:
@@ -218,79 +248,109 @@ paths:
             schema:
               allOf:
                 - type: object
-                  required: [ driver_code, first_name, last_name, licence_number, licence_expiry ]
+                  required:
+                    - driver_code
+                    - first_name
+                    - last_name
+                    - licence_number
+                    - licence_expiry
                   properties:
                     driver_code:
                       type: string
                       maxLength: 30
+                      minLength: 1
+                      description: Trimmed, case-preserved business code; at most 30 bytes.
                     user_id:
-                      type: [ integer, 'null' ]
+                      type:
+                        - integer
+                        - "null"
                       minimum: 1
+                      description: Numeric ME_USERS.ID in the same company; null unlinks the user. A linked user must be active and
+                        must not be linked to another active Driver.
                     first_name:
                       type: string
                       maxLength: 100
+                      minLength: 1
                     last_name:
                       type: string
                       maxLength: 100
+                      minLength: 1
                     phone:
-                      type: [ string, 'null' ]
+                      type:
+                        - string
+                        - "null"
                       maxLength: 30
                     licence_number:
                       type: string
                       maxLength: 50
+                      minLength: 1
                     licence_expiry:
                       type: string
                       format: date
+                      description: Valid YYYY-MM-DD date. Trip assignment additionally requires expiry on or after the planned
+                        departure date.
                     isactive:
                       type: string
-                      enum: [ 'T', 'F' ]
-                      default: 'T'
+                      enum:
+                        - T
+                        - F
+                      default: T
+                  additionalProperties: false
       responses:
-        '201':
+        "201":
           description: Driver created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DriverEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/DriverEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      description: Creates a company-scoped Driver profile. Driver code and licence number must be unique within the
+        company. action_reference and assignment_status are unsupported request fields.
+      x-permission: logistics.drivers:create
     get:
-      tags: [ "Logistics - Drivers" ]
+      tags:
+        - Logistics - Drivers
       summary: List drivers
       operationId: listDrivers
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
-        '200':
+        "200":
           description: Paged driver list
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DriverListEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: "#/components/schemas/DriverListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      x-permission: logistics.drivers:read
 
   /logistics/drivers/eligible:
     get:
-      tags: [ "Logistics - Drivers" ]
+      tags:
+        - Logistics - Drivers
       summary: List Drivers eligible for Trip assignment
       description: >
-        Returns active same-company Drivers with a valid active linked Foundation account (when linked), no other active Draft/Dispatched Trip assignment, and a licence expiry on or after the business date represented by planned_departure_at. Licence eligibility is evaluated for the requested departure date, not the current date.
+        Returns active same-company Drivers with a valid active linked Foundation account (when linked), no
+        other active Draft/Dispatched Trip assignment, and a licence expiry on or after the business date
+        represented by planned_departure_at. Licence eligibility is evaluated for the requested departure date,
+        not the current date.
       operationId: listEligibleDrivers
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
         - name: planned_departure_at
           in: query
           required: true
@@ -298,7 +358,7 @@ paths:
           schema:
             type: string
             format: date-time
-          example: '2026-11-30T09:00:00+05:30'
+          example: 2026-11-30T09:00:00+05:30
         - name: exclude_trip_id
           in: query
           required: false
@@ -307,112 +367,238 @@ paths:
             type: integer
             minimum: 1
       responses:
-        '200':
+        "200":
           description: Eligible Drivers for the planned departure date
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DriverListEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: "#/components/schemas/DriverListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      x-permission: logistics.drivers:read
 
   /logistics/drivers/{id}:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     get:
-      tags: [ "Logistics - Drivers" ]
+      tags:
+        - Logistics - Drivers
       summary: Get a driver
       operationId: getDriver
       responses:
-        '200':
+        "200":
           description: Driver details
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DriverEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-
-  /logistics/drivers/{id}/update:
+                $ref: "#/components/schemas/DriverEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      x-permission: logistics.drivers:read
     post:
-      tags: [ "Logistics - Drivers" ]
-      summary: Update a driver profile
-      description: >
-        A Driver assigned to a Draft or Dispatched Trip cannot be deactivated. The attempt returns 409 and leaves all Driver fields unchanged. Delivered or Cancelled Trip history alone does not block deactivation. ISACTIVE is administrative and is never changed by Trip assignment, dispatch, delivery or cancellation. Reactivation from F to T is allowed with normal validation. Retaining the same numeric linked ME_USERS.ID is valid; only another active Driver linked to that user causes a duplicate-user conflict. Driver code and linked user cannot change after first Trip use.
-      operationId: updateDriver
-      parameters:
-        - $ref: '#/components/parameters/Id'
+      tags:
+        - Logistics - Drivers
+      summary: Update a driver profile (alternate route)
+      description: >-
+        Equivalent to POST /logistics/drivers/{id}/update. A Driver assigned to a Draft or Dispatched Trip
+        cannot be deactivated. The attempt returns 409 and leaves all Driver fields unchanged. Delivered or
+        Cancelled Trip history alone does not block deactivation. ISACTIVE is administrative and is never
+        changed by Trip assignment, dispatch, delivery or cancellation. Reactivation from F to T is allowed with
+        normal validation. Retaining the same numeric linked ME_USERS.ID is valid; only another active Driver
+        linked to that user causes a duplicate-user conflict. Driver code and linked user cannot change after
+        first Trip use.
+         Full profile update: driver_code, first_name, last_name, licence_number and licence_expiry are required. Omitted user_id and phone become null; omitted isactive defaults to T. Submit unchanged identity fields even though the UI hides driver code and licence number. Licence number remains editable through the API; an unchanged profile returns 400 VALIDATION_ERROR.
+      operationId: updateDriverById
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [ driver_code, first_name, last_name, licence_number, licence_expiry ]
+              required:
+                - driver_code
+                - first_name
+                - last_name
+                - licence_number
+                - licence_expiry
               properties:
                 driver_code:
                   type: string
                   maxLength: 30
+                  minLength: 1
+                  description: Trimmed, case-preserved business code; at most 30 bytes.
                 user_id:
-                  type: [ integer, 'null' ]
+                  type:
+                    - integer
+                    - "null"
                   minimum: 1
+                  description: Numeric ME_USERS.ID in the same company; null unlinks the user. A linked user must be active and
+                    must not be linked to another active Driver.
                 first_name:
                   type: string
                   maxLength: 100
+                  minLength: 1
                 last_name:
                   type: string
                   maxLength: 100
+                  minLength: 1
                 phone:
-                  type: [ string, 'null' ]
+                  type:
+                    - string
+                    - "null"
                   maxLength: 30
                 licence_number:
                   type: string
                   maxLength: 50
+                  minLength: 1
                 licence_expiry:
                   type: string
                   format: date
+                  description: Valid YYYY-MM-DD date. Trip assignment additionally requires expiry on or after the planned
+                    departure date.
                 isactive:
                   type: string
-                  enum: [ 'T', 'F' ]
+                  enum:
+                    - T
+                    - F
+                  default: T
+              additionalProperties: false
       responses:
-        '200':
+        "200":
           description: Driver updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DriverEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/DriverEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.drivers:update
+
+  /logistics/drivers/{id}/update:
+    post:
+      tags:
+        - Logistics - Drivers
+      summary: Update a driver profile
+      description: >-
+        A Driver assigned to a Draft or Dispatched Trip cannot be deactivated. The attempt returns 409 and
+        leaves all Driver fields unchanged. Delivered or Cancelled Trip history alone does not block
+        deactivation. ISACTIVE is administrative and is never changed by Trip assignment, dispatch, delivery or
+        cancellation. Reactivation from F to T is allowed with normal validation. Retaining the same numeric
+        linked ME_USERS.ID is valid; only another active Driver linked to that user causes a duplicate-user
+        conflict. Driver code and linked user cannot change after first Trip use.
+         Full profile update: driver_code, first_name, last_name, licence_number and licence_expiry are required. Omitted user_id and phone become null; omitted isactive defaults to T. Submit unchanged identity fields even though the UI hides driver code and licence number. Licence number remains editable through the API; an unchanged profile returns 400 VALIDATION_ERROR.
+      operationId: updateDriver
+      parameters:
+        - $ref: "#/components/parameters/Id"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - driver_code
+                - first_name
+                - last_name
+                - licence_number
+                - licence_expiry
+              properties:
+                driver_code:
+                  type: string
+                  maxLength: 30
+                  minLength: 1
+                  description: Trimmed, case-preserved business code; at most 30 bytes.
+                user_id:
+                  type:
+                    - integer
+                    - "null"
+                  minimum: 1
+                  description: Numeric ME_USERS.ID in the same company; null unlinks the user. A linked user must be active and
+                    must not be linked to another active Driver.
+                first_name:
+                  type: string
+                  maxLength: 100
+                  minLength: 1
+                last_name:
+                  type: string
+                  maxLength: 100
+                  minLength: 1
+                phone:
+                  type:
+                    - string
+                    - "null"
+                  maxLength: 30
+                licence_number:
+                  type: string
+                  maxLength: 50
+                  minLength: 1
+                licence_expiry:
+                  type: string
+                  format: date
+                  description: Valid YYYY-MM-DD date. Trip assignment additionally requires expiry on or after the planned
+                    departure date.
+                isactive:
+                  type: string
+                  enum:
+                    - T
+                    - F
+                  default: T
+              additionalProperties: false
+      responses:
+        "200":
+          description: Driver updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DriverEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.drivers:update
+
   /logistics/drivers/{id}/delete:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     post:
-      tags: [ "Logistics - Drivers" ]
+      tags:
+        - Logistics - Drivers
       summary: Delete or deactivate a driver profile
       description: >
-        A driver never referenced by a Trip may be deleted. A driver with historical Trip references is deactivated. A driver assigned to a Draft or Dispatched Trip cannot be deleted or deactivated; the attempt returns 409 and leaves the Driver unchanged. The Driver row is locked before checking assignments, serializing deletion/deactivation with Trip assignment. Delivered or Cancelled history alone permits deactivation.
+        A driver never referenced by a Trip may be deleted. A driver with historical Trip references is
+        deactivated. A driver assigned to a Draft or Dispatched Trip cannot be deleted or deactivated; the
+        attempt returns 409 and leaves the Driver unchanged. The Driver row is locked before checking
+        assignments, serializing deletion/deactivation with Trip assignment. Delivered or Cancelled history
+        alone permits deactivation.
       operationId: deleteDriver
       requestBody:
         required: true
-        description: The API requires a JSON content type on writes; send an empty object.
+        description: Send an empty JSON object. The current handler ignores body fields; it does not require
+          action_reference.
         content:
           application/json:
             schema:
@@ -420,34 +606,51 @@ paths:
               maxProperties: 0
             example: {}
       responses:
-        '200':
-          description: Empty object returned after the driver is deleted or deactivated
+        "200":
+          description: "Shared success envelope with result: [] after deletion or deactivation."
           content:
             application/json:
               schema:
-                type: object
-                maxProperties: 0
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                allOf:
+                  - $ref: "#/components/schemas/GenericSuccess"
+                  - type: object
+                    properties:
+                      result:
+                        type: array
+                        maxItems: 0
+                        items: {}
+              example:
+                success: true
+                operation_id: null
+                current_version: null
+                result: []
+                error: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.drivers:delete
 
   /logistics/driver-users:
     get:
-      tags: [ "Logistics - Drivers" ]
+      tags:
+        - Logistics - Drivers
       summary: List Foundation users eligible to link to a Driver profile
       description: >
-        Returns active Foundation users in the authenticated company who are not already linked to another active Driver profile. The numeric ME_USERS.ID is returned as the Driver USER_ID foreign key; the Foundation USER_ID is exposed only as identity/display/search information. This lookup is separate from eligible Drivers used for Trip assignment. The company is derived from the authenticated actor.
+        Returns active Foundation users in the authenticated company who are not already linked to another
+        active Driver profile. The numeric ME_USERS.ID is returned as the Driver USER_ID foreign key; the
+        Foundation USER_ID is exposed only as identity/display/search information. This lookup is separate from
+        eligible Drivers used for Trip assignment. The company is derived from the authenticated actor.
       operationId: listEligibleDriverUsers
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
         - name: search
           in: query
           description: Match Foundation USER_ID, username, or display name.
@@ -455,54 +658,68 @@ paths:
             type: string
             maxLength: 100
       responses:
-        '200':
+        "200":
           description: Eligible driver user accounts
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DriverUserListEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: "#/components/schemas/DriverUserListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      x-permission: logistics.drivers:read
 
   /logistics/sales-orders/eligible:
     get:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: List eligible Sales Orders for whole-Order Trip assignment
-      description: >
-        Returns same-company Submitted Sales Orders with saved lines and no current Trip assignment. Each eligible Order can be assigned to exactly one Trip containing every saved Order line.
+      description: >-
+        Returns same-company Submitted Sales Orders with saved lines and no current Trip assignment. Each
+        eligible Order can be assigned to exactly one Trip containing every saved Order line.
+         Only SUBMITTED Sales Orders are returned; search matches Order number, Customer code or Customer name. Cancelled Trip history is ignored, but another non-cancelled Trip or a remaining line assignment excludes the Order. Reservation eligibility is revalidated when creating/dispatching the Trip.
       operationId: listEligibleTripSalesOrders
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
         - name: search
           in: query
           schema:
             type: string
             maxLength: 100
       responses:
-        '200':
+        "200":
           description: Eligible Sales Orders
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/EligibleTripSalesOrderListEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: "#/components/schemas/EligibleTripSalesOrderListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      x-permission: sales.orders:read
 
   /logistics/trips:
     post:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: Create a Draft Trip for one complete Sales Order
       description: >
-        One complete Submitted Sales Order is assigned to one Trip. Every saved Order line is included automatically; partial mappings and a second active Trip for the Order are rejected. Every line shares that Trip's reference and status. Product identity, quantity, line weight and Sales Order identity come from locked server-side data. The complete Order load is checked against Vehicle capacity. Draft assignment keeps the Order Submitted; dispatching the complete Trip moves it to In Progress, and delivering the complete Trip closes it. Draft cancellation clears the complete assignment. Invoice creation is a separate Sales action. The selected Driver's licence must be valid on the planned departure date. Logistics locks the Sales Order before Vehicle/Driver resources and creates all TripLines in the same outer transaction as the Sales callback.
+        One complete Submitted Sales Order is assigned to one Trip. Every saved Order line is included
+        automatically; partial mappings and a second active Trip for the Order are rejected. Every line shares
+        that Trip's reference and status. Product identity, quantity, line weight and Sales Order identity come
+        from locked server-side data. The complete Order load is checked against Vehicle capacity. Draft
+        assignment keeps the Order Submitted; dispatching the complete Trip moves it to In Progress, and
+        delivering the complete Trip closes it. Draft cancellation clears the complete assignment. Invoice
+        creation is a separate Sales action. The selected Driver's licence must be valid on the planned
+        departure date. Logistics locks the Sales Order before Vehicle/Driver resources and creates all
+        TripLines in the same outer transaction as the Sales callback.
       operationId: createTrip
       requestBody:
         required: true
@@ -511,11 +728,16 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [ order_number, trip_code, vehicle_id, driver_id, planned_departure_at ]
+              required:
+                - order_number
+                - trip_code
+                - vehicle_id
+                - driver_id
+                - planned_departure_at
               properties:
                 order_number:
                   type: string
-                  pattern: '^[A-Za-z0-9_-]{1,20}$'
+                  pattern: ^[A-Za-z0-9_-]{1,20}$
                   example: SO-000000000000022
                 trip_code:
                   type: integer
@@ -532,72 +754,90 @@ paths:
                 planned_departure_at:
                   type: string
                   format: date-time
-                  example: '2026-11-26T10:00:00+05:30'
+                  example: 2026-11-26T10:00:00+05:30
               example:
                 order_number: SO-000000000000141
                 trip_code: 1010
                 vehicle_id: 5
                 driver_id: 61
-                planned_departure_at: '2026-11-29T10:00:00+05:30'
+                planned_departure_at: 2026-11-29T10:00:00+05:30
       responses:
-        '201':
+        "201":
           description: Draft trip created
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/TripEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.trips:create
     get:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: List trips
       operationId: listTrips
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
-        '200':
+        "200":
           description: Paged trips
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripListEnvelope'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
+                $ref: "#/components/schemas/TripListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+      x-permission: logistics.trips:read
 
   /logistics/trips/{id}:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     get:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: Get a trip
       operationId: getTrip
       responses:
-        '200':
+        "200":
           description: Trip detail
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripEnvelope'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/TripEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      x-permission: logistics.trips:read
 
   /logistics/trips/{id}/update:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     post:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: Update a Draft trip's Vehicle, Driver and planned departure
-      description: >
-        Updates Trip resources only. Logistics locks the Trip, then its Sales Order, before locking Vehicle/Driver resources. The complete Sales Order assignment remains on this Trip. The selected Driver's licence must be valid on the resulting planned departure date. The changes commit or roll back together in the Logistics transaction.
+      description: >-
+        Updates Trip resources only. Logistics locks the Trip, then its Sales Order, before locking
+        Vehicle/Driver resources. The complete Sales Order assignment remains on this Trip. The selected
+        Driver's licence must be valid on the resulting planned departure date. The changes commit or roll back
+        together in the Logistics transaction.
+         Trip code and Sales Order are immutable. Sending trip_code, order_number, action_reference or any unsupported field returns 400 VALIDATION_ERROR.
       operationId: updateTrip
       requestBody:
         required: true
@@ -606,7 +846,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [ vehicle_id, driver_id, planned_departure_at ]
+              required:
+                - vehicle_id
+                - driver_id
+                - planned_departure_at
               properties:
                 vehicle_id:
                   type: integer
@@ -617,29 +860,41 @@ paths:
                 planned_departure_at:
                   type: string
                   format: date-time
-                  example: '2026-11-26T11:00:00+05:30'
+                  example: 2026-11-26T11:00:00+05:30
       responses:
-        '200':
+        "200":
           description: Draft trip updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/TripEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.trips:update
 
   /logistics/trips/{id}/cancel:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     post:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: Cancel a Draft trip
-      description: >
-        Cancels the complete Draft Trip and clears the complete Sales Order assignment. Dispatched or Delivered Trips cannot be cancelled. A required cancellation reason is saved; Trip and TripLine history remain. The Sales Order remains or returns to Submitted, and Inventory On Hand is unchanged. Logistics locks the Trip and all TripLines before the Sales Order, then records cancellation and its complete line mapping in the shared outer transaction. A committed retry verifies the saved cancellation read-only and does not invoke the callback again.
+      description: >-
+        Cancels the complete Draft Trip and clears the complete Sales Order assignment. Dispatched or Delivered
+        Trips cannot be cancelled. A required cancellation reason is saved; Trip and TripLine history remain.
+        The Sales Order remains or returns to Submitted, and Inventory On Hand is unchanged. Logistics locks the
+        Trip and all TripLines before the Sales Order, then records cancellation and its complete line mapping
+        in the shared outer transaction. A committed retry verifies the saved cancellation read-only and does
+        not invoke the callback again.
+         Availability is derived from active Draft/Dispatched assignments, so cancellation releases the Vehicle and Driver without changing their administrative active flags. The same actor and reason are required for a matching cancellation retry.
       operationId: cancelTrip
       requestBody:
         required: true
@@ -648,7 +903,8 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [ reason ]
+              required:
+                - reason
               properties:
                 reason:
                   type: string
@@ -656,25 +912,38 @@ paths:
                   maxLength: 500
                   example: Vehicle unavailable
       responses:
-        '200':
+        "200":
           description: Complete Draft Trip cancelled and Vehicle/Driver released
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/TripEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.trips:update
 
   /logistics/trips/{id}/dispatch:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     post:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: Dispatch the complete Draft Trip
       description: >
-        Draft -> Dispatched for the complete Trip and every saved Order line. Logistics locks the Trip and all TripLines, then the Sales Order, before revalidating Vehicle/Driver eligibility and consuming every Inventory reservation. The complete mapping is sent to Sales in the shared outer transaction; all Logistics, Inventory and Sales writes commit or roll back together. The Sales Order moves from Submitted to In Progress. A committed retry verifies the complete saved Trip mapping and consumed reservations read-only; it does not consume Inventory again or invoke the Sales callback again.
+        Draft -> Dispatched for the complete Trip and every saved Order line. Logistics locks the Trip and all
+        TripLines, then the Sales Order, before revalidating Vehicle/Driver eligibility and consuming every
+        Inventory reservation. The complete mapping is sent to Sales in the shared outer transaction; all
+        Logistics, Inventory and Sales writes commit or roll back together. The Sales Order moves from Submitted
+        to In Progress. A committed retry verifies the complete saved Trip mapping and consumed reservations
+        read-only; it does not consume Inventory again or invoke the Sales callback again.
       operationId: dispatchTrip
       requestBody:
         required: true
@@ -686,31 +955,43 @@ paths:
               maxProperties: 0
               example: {}
       responses:
-        '200':
+        "200":
           description: Trip dispatched
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '503':
-          $ref: '#/components/responses/Unavailable'
+                $ref: "#/components/schemas/TripEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+      x-permission: logistics.trips:update
 
   /logistics/trips/{id}/deliver:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     post:
-      tags: [ "Logistics - Trips" ]
+      tags:
+        - Logistics - Trips
       summary: Complete delivery of a Dispatched trip
       description: >
-        Dispatched -> Delivered for the complete Trip and every saved Order line. Logistics locks the Trip and all TripLines, then the Sales Order, and sends the complete mapping to recordDelivery() in the shared outer transaction. Sales closes the Order. Delivery may be performed by the authenticated user linked to the assigned Driver, or by an authorized Admin; both require the Logistics Trip update permission and are limited to Trips in the authenticated company. Admin does not bypass Trip state, Sales or Inventory validation. A 403 is returned when neither condition is satisfied. DELIVERED_BY records the authenticated actor. Delivery does not create or modify an Invoice; Invoice creation remains a separate Sales action. A committed retry verifies saved state read-only and does not invoke the Sales callback again.
+        Dispatched -> Delivered for the complete Trip and every saved Order line. Logistics locks the Trip and
+        all TripLines, then the Sales Order, and sends the complete mapping to recordDelivery() in the shared
+        outer transaction. Sales closes the Order. Delivery may be performed by the authenticated user linked to
+        the assigned Driver, or by an authorized Admin; both require the Logistics Trip update permission and
+        are limited to Trips in the authenticated company. Admin does not bypass Trip state, Sales or Inventory
+        validation. A 403 is returned when neither condition is satisfied. DELIVERED_BY records the
+        authenticated actor. Delivery does not create or modify an Invoice; Invoice creation remains a separate
+        Sales action. A committed retry verifies saved state read-only and does not invoke the Sales callback
+        again.
       operationId: deliverTrip
       requestBody:
         required: true
@@ -722,22 +1003,25 @@ paths:
               maxProperties: 0
               example: {}
       responses:
-        '200':
+        "200":
           description: Trip delivered
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TripEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '503':
-          $ref: '#/components/responses/Unavailable'
+                $ref: "#/components/schemas/TripEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+      x-permission: logistics.trips:update
 
   /sales/customers:
     post:
@@ -1207,13 +1491,17 @@ paths:
       x-implementation-status: integration-pending
   /logistics/vehicles/{id}/update:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     post:
       tags:
         - Logistics - Vehicles
       summary: Update a vehicle
-      description: >
-        An assigned Vehicle cannot be deactivated or have its capacity changed. DRAFT and DISPATCHED Trips are active assignments. A rejected deactivation leaves the Vehicle and all submitted fields unchanged. Vehicles with only DELIVERED or CANCELLED Trip history may be deactivated. The update returns HTTP 409 while an active assignment prevents the requested change.
+      description: >-
+        An assigned Vehicle cannot be deactivated or have its capacity changed. DRAFT and DISPATCHED Trips are
+        active assignments. A rejected deactivation leaves the Vehicle and all submitted fields unchanged.
+        Vehicles with only DELIVERED or CANCELLED Trip history may be deactivated. The update returns HTTP 409
+        while an active assignment prevents the requested change.
+         This is a partial update: submit at least one editable field and make an actual change. Vehicle code and registration cannot change after first Trip use (409 REFERENCED_RECORD). The edit UI omits those identity fields. Unsupported/read-only fields are rejected.
       operationId: updateVehicle
       requestBody:
         required: true
@@ -1221,7 +1509,7 @@ paths:
           application/json:
             schema:
               allOf:
-                - $ref: '#/components/schemas/VehicleCommand'
+                - $ref: "#/components/schemas/VehicleCommand"
                 - type: object
                   properties:
                     vehicle_code:
@@ -1230,58 +1518,92 @@ paths:
                     registration_number:
                       type: string
                       maxLength: 40
+                      minLength: 1
+                      description: Trimmed and uppercased; 1?40 bytes without control characters.
                     capacity:
-                      $ref: '#/components/schemas/VehicleCapacity'
+                      $ref: "#/components/schemas/VehicleCapacity"
                     description:
-                      type: [ string, 'null' ]
+                      type:
+                        - string
+                        - "null"
                       maxLength: 255
+                      description: Optional description; at most 255 bytes.
                     is_active:
                       type: string
-                      enum: [ 'T', 'F' ]
+                      enum:
+                        - T
+                        - F
+              unevaluatedProperties: false
+              anyOf:
+                - required:
+                    - vehicle_code
+                - required:
+                    - registration_number
+                - required:
+                    - description
+                - required:
+                    - capacity
+                - required:
+                    - is_active
       responses:
-        '200':
+        "200":
           description: Vehicle updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VehicleEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/VehicleEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.vehicles:update
+
   /logistics/vehicles/{id}/delete:
     parameters:
-      - $ref: '#/components/parameters/Id'
+      - $ref: "#/components/parameters/Id"
     post:
       tags:
         - Logistics - Vehicles
       summary: Soft-delete a vehicle by making it inactive
       description: >
-        Retains the vehicle row and trip history. Sets is_active to F and returns
-        assignment_status UNAVAILABLE. A same-company Draft or Dispatched Trip
-        blocks deletion with HTTP 409 RESOURCE_IN_USE and no changes. Delivered
-        or Cancelled history does not block soft deletion. Repeating the request
-        for an inactive, unassigned vehicle succeeds without another update.
+        Retains the vehicle row and trip history. Sets is_active to F and returns assignment_status UNAVAILABLE.
+        A same-company Draft or Dispatched Trip blocks deletion with HTTP 409 RESOURCE_IN_USE and no changes.
+        Delivered or Cancelled history does not block soft deletion. Repeating the request for an inactive,
+        unassigned vehicle succeeds without another update.
       operationId: deleteVehicle
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VehicleCommand'
+              $ref: "#/components/schemas/VehicleCommand"
+              unevaluatedProperties: false
+            example: {}
       responses:
-        '200':
+        "200":
           description: Vehicle deactivated; record and history retained
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VehicleDeleteEnvelope'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
+                $ref: "#/components/schemas/VehicleDeleteEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+      x-permission: logistics.vehicles:delete
+
   /logistics/trip-lines:
     get:
       tags:
@@ -1289,31 +1611,42 @@ paths:
       summary: List saved company trip lines
       operationId: listPlanningTripLines
       parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PageSize'
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
         - name: trip_id
           in: query
           schema:
             type: integer
             minimum: 1
       responses:
-        '200':
+        "200":
           description: Shared envelope with enriched trip-line items, page and page_size
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanningTripLineListEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/PlanningTripLineListEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      description: Read-only, company-scoped saved TripLines. Creation and lifecycle changes belong to the complete
+        Trip workflow; no TripLine create/update/delete routes exist. Only page, page_size and optional trip_id
+        query parameters are supported. A missing or out-of-company parent trip_id returns 404. Numeric database
+        fields are returned as JSON numbers; company, creator and updater details are excluded.
+      x-permission: logistics.trip_lines:read
+
   /logistics/trip-lines/{id}:
     parameters:
       - name: id
         in: path
         required: true
         description: >
-          Positive integer TripLine ID within the supported integer range. Syntactically invalid IDs return 400; a valid ID with no matching TripLine returns 404.
+          Positive integer TripLine ID within the supported integer range. Syntactically invalid IDs return 400;
+          a valid ID with no matching TripLine returns 404.
         schema:
           type: integer
           minimum: 1
@@ -1323,16 +1656,26 @@ paths:
       summary: Get a saved company trip line
       operationId: getPlanningTripLine
       responses:
-        '200':
+        "200":
           description: Trip line details
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/PlanningTripLineEnvelope'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '404':
-          $ref: '#/components/responses/NotFound'
+                $ref: "#/components/schemas/PlanningTripLineEnvelope"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+      description: Returns the saved line snapshot plus parent Trip, matching Sales Order line, Inventory product
+        and optional current stock balance. For a cancelled (X) or missing Trip, sales_line and product are null
+        and live enrichment stops. C means Delivered. Numeric values are JSON numbers, while textual codes
+        remain strings.
+      x-permission: logistics.trip_lines:read
+
 
 components:
   securitySchemes:
@@ -1421,10 +1764,14 @@ components:
   schemas:
     VehicleCommand:
       type: object
-      description: Optional vehicle request metadata; action_reference may be omitted.
+      description: Optional vehicle metadata. action_reference may be omitted; when supplied it is syntax-validated
+        and echoed as operation_id, without replay protection.
       properties:
         action_reference:
-          $ref: '#/components/schemas/ActionReference'
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[A-Za-z0-9_-]+$
 
     Command:
       type: object
@@ -1511,7 +1858,12 @@ components:
 
     Vehicle:
       type: object
-      required: [ id, vehicle_code, registration_number, capacity, is_active ]
+      required:
+        - id
+        - vehicle_code
+        - registration_number
+        - capacity
+        - is_active
       properties:
         id:
           type: integer
@@ -1523,7 +1875,9 @@ components:
           type: string
           maxLength: 40
         description:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           maxLength: 255
         capacity:
           type: number
@@ -1533,15 +1887,30 @@ components:
           description: Capacity in kilograms; returned from the Vehicle service as a JSON number.
         is_active:
           type: string
-          enum: [ 'T', 'F' ]
+          enum:
+            - T
+            - F
         assignment_status:
           type: string
-          enum: [ AVAILABLE, ASSIGNED, UNAVAILABLE ]
-          description: UNAVAILABLE when is_active is F; displayed as a dash in the vehicle UI.
+          enum:
+            - AVAILABLE
+            - ASSIGNED
+            - UNAVAILABLE
+          description: UNAVAILABLE when is_active is F; otherwise ASSIGNED for a same-company Draft/Dispatched Trip, or
+            AVAILABLE. The UI displays inactive availability as a dash.
+          readOnly: true
 
     Driver:
       type: object
-      required: [ id, driver_code, first_name, last_name, licence_number, licence_expiry, isactive, assignment_status ]
+      required:
+        - id
+        - driver_code
+        - first_name
+        - last_name
+        - licence_number
+        - licence_expiry
+        - isactive
+        - assignment_status
       properties:
         id:
           type: integer
@@ -1550,7 +1919,9 @@ components:
           type: string
           maxLength: 30
         user_id:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
           minimum: 1
         first_name:
           type: string
@@ -1559,7 +1930,9 @@ components:
           type: string
           maxLength: 100
         phone:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           maxLength: 30
         licence_number:
           type: string
@@ -1569,14 +1942,19 @@ components:
           format: date
         isactive:
           type: string
-          enum: [ 'T', 'F' ]
+          enum:
+            - T
+            - F
           description: Administrative state, independent of Trip assignment; F to T reactivation is supported.
-
         assignment_status:
           type: string
-          enum: [ AVAILABLE, ASSIGNED ]
+          enum:
+            - AVAILABLE
+            - ASSIGNED
           readOnly: true
-          description: ASSIGNED for a same-company Draft (D) or Dispatched (S) Trip; otherwise AVAILABLE. Never submit this field in a Driver update.
+          description: ASSIGNED for a same-company Draft (D) or Dispatched (S) Trip; otherwise AVAILABLE. Never submit
+            this field in a Driver update. Assignment is independent of isactive; the UI displays a dash when the
+            Driver is inactive.
 
     DriverUser:
       type: object
@@ -1596,7 +1974,26 @@ components:
 
     Trip:
       type: object
-      required: [ id, trip_code, vehicle_id, driver_id, planned_departure_at, status, sales_order_id, assigned_at, assigned_by, cancelled_at, cancelled_by, cancellation_reason, dispatched_at, dispatched_by, delivered_at, delivered_by, planned_load_kg, capacity_kg, remaining_capacity_kg ]
+      required:
+        - id
+        - trip_code
+        - vehicle_id
+        - driver_id
+        - planned_departure_at
+        - status
+        - sales_order_id
+        - assigned_at
+        - assigned_by
+        - cancelled_at
+        - cancelled_by
+        - cancellation_reason
+        - dispatched_at
+        - dispatched_by
+        - delivered_at
+        - delivered_by
+        - planned_load_kg
+        - capacity_kg
+        - remaining_capacity_kg
       properties:
         id:
           type: integer
@@ -1604,6 +2001,7 @@ components:
         trip_code:
           type: integer
           minimum: 1
+          description: Trip code is immutable after creation. New codes are limited to nine digits (1?999999999).
         vehicle_id:
           type: integer
           minimum: 1
@@ -1615,34 +2013,56 @@ components:
           format: date-time
         status:
           type: string
-          enum: [ DRAFT, DISPATCHED, DELIVERED, CANCELLED ]
+          enum:
+            - DRAFT
+            - DISPATCHED
+            - DELIVERED
+            - CANCELLED
         sales_order_id:
           type: integer
           minimum: 1
         assigned_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         assigned_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
           description: Numeric ME_USERS.ID.
         cancelled_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         cancelled_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         cancellation_reason:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           maxLength: 500
         dispatched_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         dispatched_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         delivered_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         delivered_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         planned_load_kg:
           type: number
           description: SUM(ME_LOG_TRIP_LINES.LINE_LOAD) in kilograms.
@@ -1677,16 +2097,39 @@ components:
 
     VehicleDeleteEnvelope:
       allOf:
-        - $ref: '#/components/schemas/GenericSuccess'
+        - $ref: "#/components/schemas/GenericSuccess"
         - type: object
           properties:
             result:
               type: object
-              required: [ id, deleted, deactivated ]
+              required:
+                - id
+                - deleted
+                - deactivated
+                - is_active
+                - assignment_status
               properties:
-                id: { type: integer, minimum: 1 }
-                deleted: { type: boolean }
-                deactivated: { type: boolean }
+                id:
+                  type: integer
+                  minimum: 1
+                deleted:
+                  type: boolean
+                  const: false
+                deactivated:
+                  type: boolean
+                  const: true
+                is_active:
+                  type: string
+                  const: F
+                assignment_status:
+                  type: string
+                  const: UNAVAILABLE
+              example:
+                id: 5
+                deleted: false
+                deactivated: true
+                is_active: F
+                assignment_status: UNAVAILABLE
 
     DriverEnvelope:
       allOf:
@@ -3742,13 +4185,27 @@ components:
           type: string
           format: date-time
         when_updated:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         stock_balance:
           description: Current company/product balance, not historical stock at delivery; null if no balance row exists.
           anyOf:
-            - $ref: '#/components/schemas/TripLineStockBalance'
-            - type: 'null'
+            - $ref: "#/components/schemas/TripLineStockBalance"
+            - type: "null"
+      required:
+        - id
+        - product_name
+        - sku
+        - warehouse_id
+        - unit_label
+        - unit_weight_grams
+        - is_active
+        - when_created
+        - when_updated
+        - stock_balance
+
     TripLineStockBalance:
       type: object
       required: [ product_id, on_hand, reserved, available, when_updated ]
@@ -3778,26 +4235,51 @@ components:
         product_id:
           type: integer
         description:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
         quantity:
           type: integer
         unit_price:
           type: number
           format: double
         source_line_record_id:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         trip_id:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         logistics_trip_line_id:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         trip_status:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
         whencreated:
           type: string
           format: date-time
         whenmodified:
           type: string
           format: date-time
+      required:
+        - id
+        - document_record_id
+        - line_number
+        - product_id
+        - description
+        - quantity
+        - unit_price
+        - source_line_record_id
+        - trip_id
+        - logistics_trip_line_id
+        - trip_status
+        - whencreated
+        - whenmodified
+
     TripLineTripDetails:
       type: object
       description: Parent trip details; creator, updater and company data are excluded.
@@ -3814,38 +4296,82 @@ components:
           type: integer
         status:
           type: string
-          enum: [ D, S, C, X ]
+          enum:
+            - D
+            - S
+            - C
+            - X
         planned_departure_at:
           type: string
           format: date-time
         assigned_at:
-          type: string
+          type:
+            - string
+            - "null"
           format: date-time
         assigned_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         cancelled_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         cancelled_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         cancellation_reason:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
         dispatched_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         dispatched_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         delivered_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
         delivered_by:
-          type: [ integer, 'null' ]
+          type:
+            - integer
+            - "null"
         created_at:
           type: string
           format: date-time
         updated_at:
-          type: [ string, 'null' ]
+          type:
+            - string
+            - "null"
           format: date-time
+      required:
+        - id
+        - trip_code
+        - vehicle_id
+        - driver_id
+        - sales_order_id
+        - status
+        - planned_departure_at
+        - assigned_at
+        - assigned_by
+        - cancelled_at
+        - cancelled_by
+        - cancellation_reason
+        - dispatched_at
+        - dispatched_by
+        - delivered_at
+        - delivered_by
+        - created_at
+        - updated_at
+
     PlanningTripLineListEnvelope:
       allOf:
         - $ref: '#/components/schemas/GenericSuccess'
