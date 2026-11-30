@@ -46,7 +46,7 @@ return [
 Use lowercase, stable codes. CRUD flags default to zero, so list only supported operations. `ACTIVE` defaults to one. Adding the row automatically exposes those operations in the admin's permission editor; existing non-admin users do not automatically gain access.
 
 `php bin/console.php migrate` discovers all ordered `NNN-component` folders
-under `database/migrations/`: currently `001-shared`.
+under `database/migrations/`: currently `001-shared`, `002-logistics` and `003-sales`.
 Add a unique numbered module folder and migration files; no CLI edit is needed.
 The prefix orders execution, while the suffix remains the stable ledger
 component (`shared`, `inventory`, etc.). Optional `migrate shared` targets just that

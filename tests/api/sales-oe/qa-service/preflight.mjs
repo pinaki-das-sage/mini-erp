@@ -45,7 +45,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       composerPresent: fs.existsSync(path.join(erp, 'vendor/autoload.php')),
       configured: fs.existsSync(config),
       logisticsApi: fs.existsSync(path.join(erp, 'src/logistics/api.php')),
-      logisticsMigrations: fs.existsSync(path.join(erp, 'database/migrations/logistics')) && fs.readdirSync(path.join(erp, 'database/migrations/logistics')).some(n => n.endsWith('.php'))
+      logisticsMigrations: fs.existsSync(path.join(erp, 'database/migrations/002-logistics')) && fs.readdirSync(path.join(erp, 'database/migrations/002-logistics')).some(n => n.endsWith('.php'))
     });
     console.log(JSON.stringify(result, null, 2));
     process.exitCode = result.local_prerequisites_present ? 0 : 1;

@@ -114,6 +114,12 @@ database/migrations/
     002_company_permissions.php
     003_multi_tenancy.php
     004_api_tokens.php
+    005_purchasing.php
+    006_drop_purchasing.php
+  002-logistics/
+    log_001_vehicles.php ... log_009_fk_sales_inv.php
+  003-sales/
+    001_oe_permissions.php ... 014_oe_optional_payment_reference.php
 ```
 
 Expected first run: `Oracle connection OK. Schema: ...`, then an `Applied:`

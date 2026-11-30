@@ -351,10 +351,10 @@ final class DocumentPagesTest extends TestCase
         $db = $this->connection($memory);
         $pages = new DocumentPages($db, new WebPath(), 'csrf', 'quote', new QuoteService($db));
         $input = $this->quoteInput();
-        $input['lines'][0]['product_id'] = '999';
+        $input['lines'][0]['product_id'] = '0';
         $response = $pages->handle('POST', '/modules/sales/quotes/new', $this->actor(), $input, []);
         self::assertSame(400, $response['status']);
-        self::assertStringContainsString('<option value="999" selected>Product 999 (not in available list)</option>', $response['body']);
+        self::assertStringContainsString('<option value="0" selected>Product 0 (not in available list)</option>', $response['body']);
         self::assertStringNotContainsString('<option value="163" selected>', $response['body']);
     }
 

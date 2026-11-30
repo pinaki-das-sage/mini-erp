@@ -200,7 +200,7 @@ test('whole-number quantities match the line migration and preserve valid Quote 
   const quantity = new RegExp(schemas.SalesQuantity.pattern);
   for (const value of ['1', '12', '999999999']) assert(quantity.test(value), value);
   for (const value of ['0', '-1', '1.25', '1.000', '1e3', '1000000000', ' 1 ']) assert(!quantity.test(value), value);
-  const migration = fs.readFileSync(path.join(root, 'database/migrations/sales/006_oe_document_lines.php'), 'utf8');
+  const migration = fs.readFileSync(path.join(root, 'database/migrations/003-sales/006_oe_document_lines.php'), 'utf8');
   assert.match(migration, /QUANTITY = TRUNC\(QUANTITY\)/);
   assert(schemas.QuoteFields.properties.requested_delivery_date);
 });

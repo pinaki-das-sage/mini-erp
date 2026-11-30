@@ -50,7 +50,7 @@ final class ConsoleConnection implements Connection
             if (in_array(self::$mode, ['migrations_applied', 'sales_base_applied', 'sales_upgrade_ddl_failure'], true)
                 || (self::$mode === 'shared_incomplete' && $parameters['component'] === 'shared')) {
                 $rows = [];
-                foreach (glob(dirname(__DIR__, 3) . '/database/migrations/' . $parameters['component'] . '/*.php') as $path) {
+                foreach (glob(dirname(__DIR__, 3) . '/database/migrations/[0-9][0-9][0-9]-' . $parameters['component'] . '/*.php') as $path) {
                     if (in_array(self::$mode, ['sales_base_applied', 'sales_upgrade_ddl_failure'], true)
                         && $parameters['component'] === 'sales' && strcmp(basename($path), '003_') >= 0) {
                         continue;

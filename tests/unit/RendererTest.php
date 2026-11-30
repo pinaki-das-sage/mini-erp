@@ -109,10 +109,12 @@ final class RendererTest extends TestCase
         ]);
         self::assertStringContainsString('All registered permissions.', $admin);
         self::assertStringNotContainsString('data-operation="permissions"', $admin);
-        foreach (['inventory', 'purchasing', 'logistics'] as $module) {
+        foreach (['inventory', 'purchasing'] as $module) {
             $html = $renderer->render($module . '/index.tpl', 'Module', 'csrf', ['actor' => $actor, 'module' => $module]);
             self::assertStringContainsString('This is the ' . $module . ' team', $html);
         }
+        $logistics = $renderer->render('logistics/index.tpl', 'Module', 'csrf', ['actor' => $actor, 'module' => 'logistics']);
+        self::assertStringContainsString('id="logistics-workspace"', $logistics);
     }
 
     public function testTemplateTraversalAndMissingTemplatesFailExplicitly(): void

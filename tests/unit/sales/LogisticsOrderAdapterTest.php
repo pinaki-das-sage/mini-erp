@@ -51,8 +51,9 @@ final class LogisticsOrderAdapterTest extends TestCase
         }
         $db->eventActor = 'someone-else';
         $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
+        // The Logistics provider lets an Admin record delivery for another driver's Trip.
         $db->eventActor = $db->actorUserId; $db->driverUser = 'another-driver';
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
+        $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2');
         $db->driverUser = $db->actorUserId; $db->timestamp = null;
         $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
         $db->timestamp = '2026-11-25';
