@@ -53,21 +53,9 @@ final readonly class InvoiceDraft
             $this->permissions->requireDocument($actor, 'order', 'read');
             $sourceNumber = Validation::text($sourceNumber, 'Source Order Number', 20);
         }
-        $source = $sourceNumber === null ? null : $this->store->header($tx, $actor, $sourceNumber, 'SALES_ORDER', false);
-        // A stable order avoids source-swap deadlocks between two Invoice edits.
-        $locks = [];
-        foreach ([$oldSource, $source] as $row) {
-            if ($row !== null) {
-                $locks[(int) $row['RECORD#']] = $row['DOCUMENT_NUMBER'];
-            }
-        }
-        ksort($locks, SORT_NUMERIC);
-        foreach ($locks as $number) {
-            $locked = $this->store->header($tx, $actor, $number, 'SALES_ORDER');
-            if ($number === $sourceNumber) {
-                $source = $locked;
-            }
-        }
+        // Existing writes already hold Order -> Invoice locks and have rechecked the immutable link.
+        // Creation locks its source Order before inserting the new Invoice.
+        $source = $sourceNumber === null ? null : $this->store->header($tx, $actor, $sourceNumber, 'SALES_ORDER');
         if ($source !== null) {
             if (!in_array($source['STATUS'], ['SUBMITTED', 'IN_PROGRESS', 'CLOSED'], true)) {
                 throw new AppError('INVALID_STATE', 'Select a Submitted, In Progress or Closed Order, or leave Source blank for a standalone Invoice.', 409);

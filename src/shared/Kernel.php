@@ -77,7 +77,7 @@ final class Kernel
                     "SELECT VERSION, CHECKSUM, STATUS FROM ME_MIGRATIONS WHERE COMPONENT = 'shared'",
                 ), null, 'VERSION');
                 $runner = new MigrationRunner($this->db());
-                $sharedDirectory = dirname(__DIR__, 2) . '/database/migrations/shared';
+                $sharedDirectory = dirname(__DIR__, 2) . '/database/migrations/001-shared';
                 if (!is_dir($sharedDirectory)) {
                     throw new AppError('NOT_READY', 'Shared migration directory is missing.', 503);
                 }

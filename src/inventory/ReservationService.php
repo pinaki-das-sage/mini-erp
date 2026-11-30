@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MiniErp\inventory;
 
+use MiniErp\logistics\SalesOrderProvider;
 use MiniErp\shared\AppError;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\database\DatabaseError;
@@ -251,7 +252,7 @@ final readonly class ReservationService
             if ($source === []) {
                 throw new AppError('NOT_FOUND', 'Original Sales line not found for this company and order.', 404);
             }
-            $claimLookup = \Closure::fromCallable([(new LogisticsClaimLookup()), 'getPlannedQuantity']);
+            $claimLookup = (new SalesOrderProvider($this->connection))->getPlannedQuantity(...);
         }
         [$row, $onHand, $reserved] = $this->lockReservation($actor, $tx, $reservationId, $salesOrderId, $salesLineId, $productId, $quantity);
         if ($row['RESERVATION_STATUS'] === 'RELEASED') {

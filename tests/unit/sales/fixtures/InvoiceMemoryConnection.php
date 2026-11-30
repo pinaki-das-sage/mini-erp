@@ -28,6 +28,8 @@ final class InvoiceMemoryConnection implements Connection
     public bool $failBalance = false;
     public bool $failVersion = false;
     public array $lockedInvoices = [];
+    public array $documentLocks = [];
+    public ?\Closure $beforeDocumentLock = null;
     public bool $failAudit = false;
     public int $failLine = 0;
     private int $nextHeader = 1;
@@ -40,6 +42,7 @@ final class InvoiceMemoryConnection implements Connection
         if ($this->saved !== null) { throw new \LogicException('Nested transaction.'); }
         $this->saved = [$this->documents, $this->lines, $this->links, $this->actions, $this->audit, $this->customers, $this->payments];
         $this->lockedInvoices = [];
+        $this->documentLocks = [];
         $this->insertedLines = 0;
     }
     public function commit(): void { $this->saved = null; }
@@ -139,7 +142,13 @@ final class InvoiceMemoryConnection implements Connection
             $rows = array_values(array_filter($this->documents, static fn ($r) => $r['CNY#'] === $company
                 && $r['DOCUMENT_NUMBER'] === $p['document_number'] && $r['DOCUMENT_TYPE'] === $p['document_type']));
             if (str_contains($sql, 'FOR UPDATE')) {
-                foreach ($rows as $row) { $this->lockedInvoices[] = (int) $row['RECORD#']; }
+                foreach ($rows as $row) {
+                    if ($this->beforeDocumentLock !== null) {
+                        ($this->beforeDocumentLock)($row);
+                    }
+                    $this->documentLocks[] = ['type' => $row['DOCUMENT_TYPE'], 'id' => (int) $row['RECORD#']];
+                    $this->lockedInvoices[] = (int) $row['RECORD#'];
+                }
             }
             return $rows;
         }

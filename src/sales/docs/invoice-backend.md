@@ -125,9 +125,10 @@ requires a positive total.
 Linked Invoices require Order read access, an eligible Submitted/In Progress/Closed
 Order, and every source line exactly once in source order. Customer, Warehouse,
 terms, line Item/description/quantity/price are inherited and validated against source.
-Date/Due Date/Notes are Invoice-specific. Source replacement and release are atomic;
-source documents are locked in stable record-ID order. Real Order return/edit code
-must participate in the source-lock/usage-check protocol as well.
+Date/Due Date/Notes are Invoice-specific. The source Order is immutable. Existing
+Invoice writes discover the source without locking, lock Order before Invoice, and
+revalidate the source link under both locks. This matches Order return-to-Draft;
+source changes during discovery are rejected rather than locked in reverse order.
 
 Stable existing line IDs survive edits/reordering. IDs from other Invoices and duplicate
 IDs are rejected. Removed IDs are deleted and new lines receive generated identities.

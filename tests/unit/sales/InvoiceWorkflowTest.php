@@ -277,6 +277,80 @@ final class InvoiceWorkflowTest extends TestCase
         self::assertSame('0.00', $db->customers[1]['BALANCE']);
     }
 
+    public static function sourceLockActions(): array
+    {
+        return ['update' => ['update'], 'submit' => ['submit'], 'delete' => ['delete'],
+            'return to draft' => ['return_to_draft']];
+    }
+
+    private function invoiceForAction(string $action): array
+    {
+        $db = new InvoiceMemoryConnection();
+        $service = $this->service($db);
+        $invoice = $service->create($this->actor(), $this->source($db));
+        if ($action === 'return_to_draft') {
+            $invoice = $service->action($this->actor(), $invoice['invoice_number'], 'submit', ['expected_version' => 1]);
+        }
+        return [$db, $service, $invoice];
+    }
+
+    #[DataProvider('sourceLockActions')]
+    public function testInvoiceWritesLockSourceOrderBeforeInvoice(string $action): void
+    {
+        [$db, $service, $invoice] = $this->invoiceForAction($action);
+        $input = ['expected_version' => $invoice['current_version']];
+        if ($action === 'update') {
+            $service->update($this->actor(), $invoice['invoice_number'], [...$input, 'notes' => 'Updated']);
+        } else {
+            $service->action($this->actor(), $invoice['invoice_number'], $action, $input);
+        }
+        self::assertSame([
+            ['type' => 'SALES_ORDER', 'id' => 100],
+            ['type' => 'SALES_INVOICE', 'id' => 1],
+        ], array_slice($db->documentLocks, 0, 2));
+    }
+
+    #[DataProvider('sourceLockActions')]
+    public function testInvoiceWritesRecheckSourceLinkAfterLocking(string $action): void
+    {
+        [$db, $service, $invoice] = $this->invoiceForAction($action);
+        $db->documents[200] = $db->document(200, 'SO-2', 'SALES_ORDER', 'SUBMITTED');
+        $documents = $db->documents;
+        $audit = $db->audit;
+        $db->beforeDocumentLock = static function (array $row) use ($db): void {
+            if ($row['DOCUMENT_TYPE'] === 'SALES_INVOICE') {
+                $db->beforeDocumentLock = null;
+                $db->links[0]['SOURCE_DOCUMENT_RECORD#'] = 200;
+            }
+        };
+        $input = ['expected_version' => $invoice['current_version']];
+        $this->reject(fn () => $action === 'update'
+            ? $service->update($this->actor(), $invoice['invoice_number'], [...$input, 'notes' => 'Updated'])
+            : $service->action($this->actor(), $invoice['invoice_number'], $action, $input), 'INVALID_STATE', 409);
+        self::assertSame($documents, $db->documents);
+        self::assertSame($audit, $db->audit);
+        self::assertSame([
+            ['type' => 'SALES_ORDER', 'id' => 100],
+            ['type' => 'SALES_INVOICE', 'id' => 1],
+        ], $db->documentLocks, 'A changed source must be rejected without locking another Order after the Invoice.');
+    }
+
+    public function testInvoiceWriteRejectsSourceAddedAfterUnlockedDiscovery(): void
+    {
+        [$db, $service, $invoice] = $this->invoiceForAction('update');
+        $links = $db->links;
+        $db->links = [];
+        $db->beforeDocumentLock = static function (array $row) use ($db, $links): void {
+            if ($row['DOCUMENT_TYPE'] === 'SALES_INVOICE') {
+                $db->beforeDocumentLock = null;
+                $db->links = $links;
+            }
+        };
+        $this->reject(fn () => $service->update($this->actor(), $invoice['invoice_number'],
+            ['expected_version' => 1, 'notes' => 'Updated']), 'INVALID_STATE', 409);
+        self::assertSame([['type' => 'SALES_INVOICE', 'id' => 1]], $db->documentLocks);
+    }
+
     public function testEligibleOrdersRouteTakesPriorityOverInvoiceNumberLookup(): void
     {
         $api = new Api(new InvoiceMemoryConnection(), Config::fromArray([]));
