@@ -77,6 +77,35 @@ test('invalid dates and reversed ranges cannot submit and can be corrected', asy
   }
 });
 
+for (const side of ['from', 'to']) {
+  for (const method of ['text', 'calendar']) {
+    test(`a reversed range can be corrected using only the ${side} ${method} field`, async ({ page }) => {
+      await openFilters(page);
+      await page.locator('[data-date-text="from"]').fill('25-11-2026');
+      await page.locator('[data-date-text="to"]').fill('24-11-2026');
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      expect(await page.evaluate(() => window.savedQuery)).toBeNull();
+      expect(await page.locator('[data-date-text="to"]').evaluate(input => input.validity.customError)).toBe(true);
+
+      const iso = side === 'from' ? '2026-11-23' : '2026-11-26';
+      if (method === 'text') {
+        await page.locator(`[data-date-text="${side}"]`).fill(iso.split('-').reverse().join('-'));
+      } else {
+        await page.locator(`[data-date-calendar="${side}"]`).evaluate((input, value) => {
+          input.value = value;
+          input.dispatchEvent(new Event('change'));
+        }, iso);
+      }
+      for (const endpoint of ['from', 'to']) {
+        expect(await page.locator(`[data-date-text="${endpoint}"]`).evaluate(input => input.validity.customError)).toBe(false);
+      }
+      await page.getByRole('button', { name: 'Search', exact: true }).click();
+      expect(await page.evaluate(() => window.savedQuery?.date_range)).toBe(side === 'from'
+        ? '2026-11-23 to 2026-11-24' : '2026-11-25 to 2026-11-26');
+    });
+  }
+}
+
 test('calendar changes update the visible fields and submission', async ({ page }) => {
   await openFilters(page);
   await page.locator('[data-date-calendar="from"]').evaluate(input => {

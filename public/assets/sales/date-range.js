@@ -23,9 +23,9 @@
             });
             field.calendar.addEventListener('change', () => {
                 field.text.value = toDisplay(field.calendar.value);
-                field.text.setCustomValidity('');
+                fields.forEach(item => item.text.setCustomValidity(''));
             });
-            field.text.addEventListener('input', () => field.text.setCustomValidity(''));
+            field.text.addEventListener('input', () => fields.forEach(item => item.text.setCustomValidity('')));
         });
         control.closest('form').addEventListener('submit', event => {
             const parsed = fields.map(field => {
