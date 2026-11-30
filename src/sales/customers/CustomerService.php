@@ -20,8 +20,8 @@ final readonly class CustomerService
     private const TEXT = [
         'customer_name' => ['Customer Name', 100, true],
         'contact_name' => ['Contact Name', 100, false],
-        'email_address' => ['Email Address', 254, false],
-        'phone_number' => ['Phone Number', 25, false],
+        'email_address' => ['Email Address', 254, true],
+        'phone_number' => ['Phone Number', 25, true],
         'billing_address_line_1' => ['Billing Address Line 1', 150, true],
         'billing_address_line_2' => ['Billing Address Line 2', 150, false],
         'city' => ['City', 80, true],
@@ -40,6 +40,7 @@ final readonly class CustomerService
         $reference = $this->actionReference($input);
         return $this->actions()->run($actor, $reference, 'OE_CUSTOMER_CREATE', $input, function (TransactionContext $tx) use ($actor, $input): array {
             $values = $this->values($input, true);
+            $this->uniqueContact($tx, $actor, $values);
             try {
                 $number = $tx->query("SELECT TO_CHAR(ME_OE_CUST_CODE_SEQ.NEXTVAL, 'FM999999999999999') AS CODE_NUMBER FROM DUAL")[0]['CODE_NUMBER'] ?? null;
             } catch (DatabaseError $error) {
@@ -107,11 +108,17 @@ final readonly class CustomerService
         $reference = $this->actionReference($input);
         return $this->actions()->run($actor, $reference, 'OE_CUSTOMER_UPDATE', ['id' => $id, 'input' => $input], function (TransactionContext $tx) use ($actor, $id, $input): array {
             $binds = ['company_id' => $actor->companyId, 'id' => $id];
-            $this->found($tx->query('SELECT * FROM ME_OE_CUSTOMERS WHERE CNY# = :company_id AND RECORD# = :id FOR UPDATE', $binds));
+            $saved = $this->found($tx->query('SELECT * FROM ME_OE_CUSTOMERS WHERE CNY# = :company_id AND RECORD# = :id FOR UPDATE', $binds));
             $values = $this->values($input, false);
             if ($values === []) {
                 throw new AppError('VALIDATION_ERROR', 'Supply at least one editable Customer field.');
             }
+            // Partial updates retain contacts, but the resulting Customer must have both.
+            $contact = $this->values([
+                'email_address' => $values['email_address'] ?? $saved['EMAIL_ADDRESS'] ?? '',
+                'phone_number' => $values['phone_number'] ?? $saved['PHONE_NUMBER'] ?? '',
+            ], false);
+            $this->uniqueContact($tx, $actor, $contact, $id);
             $assignments = implode(', ', array_map(static fn (string $key): string => strtoupper($key) . ' = :' . $key, array_keys($values)));
             $changed = $tx->execute("UPDATE ME_OE_CUSTOMERS SET $assignments, WHENMODIFIED = CURRENT_TIMESTAMP WHERE CNY# = :company_id AND RECORD# = :id",
                 [...$binds, ...$values]);
@@ -158,7 +165,8 @@ final readonly class CustomerService
         if (($values['email_address'] ?? '') !== '' && !filter_var($values['email_address'], FILTER_VALIDATE_EMAIL)) {
             throw new AppError('VALIDATION_ERROR', 'Enter a valid Email Address.');
         }
-        if (isset($values['phone_number']) && !preg_match('/\A[0-9 +()\-]*\z/D', $values['phone_number'])) {
+        if (isset($values['phone_number']) && (!preg_match('/\A[0-9 +()\-]+\z/D', $values['phone_number'])
+            || !preg_match('/[0-9]/', $values['phone_number']))) {
             throw new AppError('VALIDATION_ERROR', 'Enter a valid Phone Number.');
         }
         if ($create || array_key_exists('is_active', $input)) {
@@ -172,6 +180,24 @@ final readonly class CustomerService
             $values['payment_terms'] = $terms;
         }
         return $values;
+    }
+
+    /** Both contacts must match the same Customer; a shared phone or email alone is allowed. */
+    private function uniqueContact(TransactionContext $tx, Actor $actor, array $values, ?int $excludeId = null): void
+    {
+        $where = 'CNY# = :company_id
+            AND LOWER(TRIM(EMAIL_ADDRESS)) = :contact_email
+            AND REGEXP_REPLACE(PHONE_NUMBER, \'[^0-9]\', \'\') = :contact_phone';
+        $binds = ['company_id' => $actor->companyId,
+            'contact_email' => strtolower(trim($values['email_address'])),
+            'contact_phone' => preg_replace('/[^0-9]/', '', $values['phone_number'])];
+        if ($excludeId !== null) {
+            $where .= ' AND RECORD# <> :exclude_id';
+            $binds['exclude_id'] = $excludeId;
+        }
+        if ($tx->query('SELECT RECORD# FROM ME_OE_CUSTOMERS WHERE ' . $where . ' FETCH FIRST 1 ROWS ONLY', $binds) !== []) {
+            throw new AppError('DUPLICATE_CUSTOMER', 'A customer with this email address and phone number already exists.', 409);
+        }
     }
 
     private function active(mixed $value): string
