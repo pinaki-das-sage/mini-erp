@@ -9,7 +9,7 @@
                 <label>Invoice number<input name="invoice_number" maxlength="20" value="{$data.filters.invoice_number}" placeholder="SI-000000000000001"></label>
                 <label>Customer code<input name="customer_code" maxlength="20" value="{$data.filters.customer_code}" placeholder="CUST-001"></label>
                 <label>Payment status<select name="payment_status">
-                    <option value="">All statuses</option>
+                    <option value="">All</option>
                     {foreach ['Unpaid', 'Partially Paid', 'Paid'] as $status}<option value="{$status}" {if $data.filters.payment_status === $status}selected{/if}>{$status}</option>{/foreach}
                 </select></label>
             </div>
@@ -23,7 +23,7 @@
         <tbody>{foreach $data.invoices.items as $invoice}<tr>
             <td><a href="{$invoice.viewUrl}">{$invoice.invoice_number}</a></td><td>{$invoice.customer_code}</td><td>{$invoice.invoice_date}</td>
             <td class="document-money">{$invoice.document_total}</td><td class="document-money">{$invoice.total_paid}</td><td class="document-money">{$invoice.amount_due}</td>
-            <td><span class="document-status">{$invoice.payment_status}</span></td>
+            <td>{include file='sales/partials/status_badge.tpl' badgeStatus=$invoice.payment_status badgeKind='payment'}</td>
             <td><div class="document-toolbar">
                 {if $invoice.recordUrl}<a class="button" href="{$invoice.recordUrl}">Record payment</a>{/if}
                 {if $invoice.historyUrl}<a href="{$invoice.historyUrl}">View history</a>{/if}
@@ -31,8 +31,8 @@
             </div></td>
         </tr>{foreachelse}<tr><td colspan="8">No Submitted Invoices match your search.</td></tr>{/foreach}</tbody>
     </table></div>
-    <nav class="document-toolbar" aria-label="Submitted Invoice pages">
-        {if $data.previousUrl}<a class="button" href="{$data.previousUrl}">Previous</a>{/if}<span>Page {$data.invoices.page}</span>
-        {if $data.nextUrl}<a class="button" href="{$data.nextUrl}">Next</a>{/if}
+    <nav class="sales-pagination" aria-label="Submitted Invoice pages">
+        {if $data.previousUrl}<a rel="prev" href="{$data.previousUrl}">&lt; Previous</a>{/if}<span aria-current="page">Page {$data.invoices.page}</span>
+        {if $data.nextUrl}<a rel="next" href="{$data.nextUrl}">Next &gt;</a>{/if}
     </nav>
 </div>

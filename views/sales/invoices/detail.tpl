@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="{$basePath}/assets/sales/documents.css">
 <div class="sales-document document-detail">
-<p><a href="{$data.listUrl}">Back to invoices</a></p>
+<p><a href="{$data.listUrl}" data-document-back>Back to invoices</a></p>
 
 <div class="panel">
     <h2>Invoice information</h2>
@@ -37,10 +37,10 @@
         <dd>{$data.paymentTermsLabel}</dd></div>
 
         <div class="document-block"><dt>Status</dt>
-        <dd>{$data.invoice.status}</dd></div>
+        <dd>{include file='sales/partials/status_badge.tpl' badgeStatus=$data.invoice.status badgeKind='invoice'}</dd></div>
 
         <div class="document-block"><dt>Payment status</dt>
-        <dd>{$data.invoice.payment_status|default:'-'}</dd></div>
+        <dd>{include file='sales/partials/status_badge.tpl' badgeStatus=$data.invoice.payment_status|default:'' badgeKind='payment'}</dd></div>
 
         <div class="document-block"><dt>Source order</dt>
         <dd>{$data.invoice.source_order_number|default:'Standalone invoice'}</dd></div>
@@ -95,3 +95,4 @@
 </div>
 
 </div>
+<script src="{$basePath}/assets/sales/document-navigation.js" defer></script>

@@ -1,12 +1,18 @@
 <link rel="stylesheet" href="{$data.styleUrl}">
 <div class="sales-document document-detail">
-    <p><a href="{$data.listUrl}">Back to {$data.kind}s</a></p>
+    <p><a href="{$data.listUrl}" data-document-back>Back to {$data.kind}s</a></p>
     <div class="panel">
         <div class="document-toolbar">
-            <span class="document-status">{$data.document.status}</span>
+            {include file='sales/partials/status_badge.tpl' badgeStatus=$data.document.status badgeKind=$data.kind}
             {if $data.editUrl}<a class="button" href="{$data.editUrl}">Edit Draft</a>{/if}
             {foreach $data.actions as $action}<a class="button" href="{$action.url}">{$action.label}</a>{/foreach}
-            {if $data.createOrderUrl}<a class="button" href="{$data.createOrderUrl}">Create Order</a>{/if}
+            {if $data.createOrderUrl}
+                {if $data.createOrderDisabled}
+                    <span class="document-disabled-action" title="An Order already exists for this Quote.">
+                        <button type="button" disabled title="An Order already exists for this Quote.">Create Order</button>
+                    </span>
+                {else}<a class="button" href="{$data.createOrderUrl}">Create Order</a>{/if}
+            {/if}
             {if $data.invoiceAction}
                 {if $data.invoiceAction.create}
                     <form method="post" action="{$data.invoiceAction.url}">
@@ -51,3 +57,4 @@
     </table></div>
     <div class="panel"><h2>Notes</h2><p class="document-notes">{$data.document.notes|default:'No notes.'}</p></div>
 </div>
+<script src="{$basePath}/assets/sales/document-navigation.js" defer></script>

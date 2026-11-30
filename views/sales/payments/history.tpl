@@ -57,7 +57,7 @@
                         <td>{$payment.payment_date}</td>
                         <td class="document-money">{$payment.payment_amount}</td>
                         <td class="document-money">{$payment.amount_due}</td>
-                        <td><span class="document-status">{$payment.payment_status}</span></td>
+                        <td>{include file='sales/partials/status_badge.tpl' badgeStatus=$payment.payment_status badgeKind='payment'}</td>
                         <td>{$payment.payment_reference|default:'—'}</td>
                         <td>{$payment.created_at}</td>
                     </tr>
@@ -72,14 +72,13 @@
         </table>
     </div>
 
-    <p>Page {$data.payments.page}</p>
-
-    <nav aria-label="Payment history pages">
+    <nav class="sales-pagination" aria-label="Payment history pages">
         {if $data.previousUrl}
-            <a class="button" href="{$data.previousUrl}">Previous</a>
+            <a rel="prev" href="{$data.previousUrl}">&lt; Previous</a>
         {/if}
+        <span aria-current="page">Page {$data.payments.page}</span>
         {if $data.nextUrl}
-            <a class="button" href="{$data.nextUrl}">Next</a>
+            <a rel="next" href="{$data.nextUrl}">Next &gt;</a>
         {/if}
     </nav>
 {/if}
