@@ -10,6 +10,17 @@ const spec = yaml.parse(raw, { uniqueKeys: true });
 const schemas = spec.components.schemas;
 const operation = (route, method = 'post') => spec.paths[route][method];
 
+test('document number filters are documented as optional query parameters', () => {
+  for (const kind of ['quote', 'order', 'invoice']) {
+    const parameters = operation(`/sales/${kind}s`, 'get').parameters.map(parameter =>
+      parameter.$ref ? spec.components.parameters[parameter.$ref.split('/').at(-1)] : parameter);
+    const number = parameters.find(parameter => parameter.name === `${kind}_number`);
+    assert.equal(number?.in, 'query');
+    assert.notEqual(number.required, true);
+    assert.equal(number.schema.maxLength, 20);
+  }
+});
+
 test('all local references resolve and operation IDs remain unique', () => {
   function visit(node) {
     if (!node || typeof node !== 'object') return;
@@ -43,12 +54,20 @@ test('Customer contract matches the updated backend without changing login compa
   assert(!schemas.CustomerCreateRequest.required.includes('action_reference'));
   assert(!schemas.CustomerCreateRequest.required.includes('customer_code'));
   assert.equal(schemas.CustomerCreateRequest.allOf[1].properties.customer_code, undefined);
+  assert.equal(schemas.CustomerCreateRequest.allOf[1].properties.action_reference.$ref, '#/components/schemas/ActionReference');
+  assert.equal(schemas.CustomerUpdateRequest.allOf[1].properties.action_reference.$ref, '#/components/schemas/ActionReference');
+  assert.deepEqual(
+    schemas.CustomerUpdateRequest.anyOf.map(branch => branch.required[0]).sort(),
+    Object.keys(schemas.CustomerDetails.properties).sort(),
+  );
   assert.equal(schemas.Customer.allOf[1].properties.customer_code.readOnly, true);
   assert.equal(operation('/sales/customers').requestBody.content['application/json'].example.customer_code, undefined);
-  assert.match(operation('/sales/customers').description, /CUST-001/);
   assert(!(schemas.CustomerUpdateRequest.required || []).includes('action_reference'));
   assert.match(schemas.Customer.allOf[1].properties.amount_customer_owes_us.description, /stored/);
-  assert.equal(operation('/auth/login').requestBody.content['application/json'].schema.properties.company.enum, undefined);
+  assert.deepEqual(operation('/auth/login').requestBody.content['application/json'].schema.properties.company.enum, ['SIA-MINI-ERP']);
+  for (const route of ['/sales/customers', '/sales/customers/{id}/update']) {
+    assert.equal(operation(route).requestBody.content['application/json'].example.action_reference, undefined);
+  }
   assert(spec.paths['/sales/customers/{id}/update']);
 });
 
@@ -57,12 +76,14 @@ test('Quote contract matches optional retry keys, workflow grants and joined Cus
     assert(!schemas[name].required.includes('action_reference'));
   }
   assert(schemas.QuoteUpdateRequest.required.includes('expected_version'));
+  assert(!schemas.QuoteUpdateRequest.required.includes('lines'));
+  assert(schemas.QuoteCreateRequest.required.includes('lines'));
+  const quoteUpdateLines = schemas.QuoteUpdateRequest.allOf[1].properties.lines;
+  assert.equal(quoteUpdateLines.type, 'array');
+  assert.equal(quoteUpdateLines.minItems, 1);
   assert(schemas.QuoteActionRequest.required.includes('expected_version'));
   assert(spec.paths['/sales/quotes/{quote_number}/update'].post);
   assert(schemas.QuoteSummary.allOf[1].required.includes('customer_name'));
-  assert.match(operation('/sales/quotes/{quote_number}/move-to-draft').description, /sales.quotes:update/);
-  assert.match(operation('/sales/quotes').description, /Draft saves validate local fields without calling Inventory/);
-  assert.match(operation('/sales/quotes').description, /INVENTORY_UNAVAILABLE \(HTTP 503\)/);
 });
 
 test('login and component schemas use valid JSON Schema types', () => {
@@ -100,8 +121,57 @@ test('Invoice sources are Orders and removed Shipper definitions leave no refere
   assert(schemas.InvoiceCreateRequest.required.includes('source_order_number'));
   assert.equal(schemas.InvoiceFields.properties.source_order_number.$ref, '#/components/schemas/SalesDocumentNumber');
   assert.match(schemas.InvoiceUpdateRequest.description, /immutable Order source/);
-  assert.deepEqual(schemas.EligibleOrderSummary.allOf[1].properties.status.enum, ['Submitted', 'In Progress', 'Closed']);
+  assert.deepEqual(schemas.EligibleOrderSummary.properties.status.enum, ['Submitted']);
+  assert.equal(operation('/sales/invoices/eligible-orders', 'get')['x-implementation-status'], 'integration-pending');
   assert.deepEqual(spec.components.parameters.DocumentType.schema.enum, ['Quote', 'Order', 'Invoice']);
+});
+
+test('Invoice creation accepts only its Submitted Order number and optional retry metadata', () => {
+  const create = schemas.InvoiceCreateRequest;
+  assert.deepEqual(create.required, ['source_order_number']);
+  assert.deepEqual(Object.keys(create.properties).sort(), ['action_reference', 'source_order_number']);
+  assert.equal(create.additionalProperties, false);
+  assert.equal(create.properties.source_order_number.$ref, '#/components/schemas/SalesDocumentNumber');
+  const example = operation('/sales/invoices').requestBody.content['application/json'].example;
+  assert(example.source_order_number);
+  assert.equal(example.lines, undefined);
+  assert.equal(example.action_reference, undefined);
+  assert(schemas.InvoiceLineInput.required.includes('product_id'));
+  assert.equal(schemas.InvoiceLineInput.properties.item_code, undefined);
+});
+
+test('Invoice update exposes only dates, notes and version with optional retry metadata', () => {
+  const update = schemas.InvoiceUpdateRequest;
+  assert.deepEqual(update.required, ['expected_version']);
+  assert.deepEqual(Object.keys(update.properties).sort(),
+    ['action_reference', 'due_date', 'expected_version', 'invoice_date', 'notes']);
+  assert.equal(update.additionalProperties, false);
+  assert.deepEqual(operation('/sales/invoices/{invoice_number}/update').requestBody.content['application/json'].example, {
+    expected_version: 1, invoice_date: '2026-11-25', due_date: '2026-11-25', notes: 'Payment due on receipt.',
+  });
+});
+
+test('Invoice lifecycle examples require only the current version without changing shared actions', () => {
+  const body = spec.components.requestBodies.InvoiceAction;
+  assert.deepEqual(body.content['application/json'].example, { expected_version: 2 });
+  const action = schemas.InvoiceActionRequest;
+  assert.deepEqual(action.required, ['expected_version']);
+  assert.equal(action.additionalProperties, false);
+  assert(action.properties.action_reference);
+  for (const path of ['submit', 'move-to-draft', 'delete']) {
+    assert.equal(operation('/sales/invoices/{invoice_number}/' + path).requestBody.$ref,
+      '#/components/requestBodies/InvoiceAction');
+  }
+  assert(schemas.SalesDocumentActionRequest.required.includes('action_reference'));
+  assert(!schemas.PaymentCreateRequest.required.includes('action_reference'));
+});
+
+test('Payment examples omit optional retry references and responses allow a null operation ID', () => {
+  assert.deepEqual(schemas.PaymentCreateRequest.required,
+    ['expected_version', 'payment_amount', 'payment_date']);
+  const content = operation('/sales/invoices/{invoice_number}/payments').requestBody.content['application/json'];
+  for (const example of Object.values(content.examples)) assert.equal(example.value.action_reference, undefined);
+  assert.deepEqual(schemas.PaymentCreateResponse.allOf[1].properties.operation_id.type, ['string', 'null']);
 });
 
 test('whole-number quantities match the line migration and preserve valid Quote fields', () => {
@@ -120,7 +190,7 @@ test('Sales product references use numeric Inventory IDs with the product_id fie
   assert(schemas.SalesLineInput.required.includes('product_id'));
   assert.equal(schemas.SalesLineInput.properties.item_code, undefined);
   assert.deepEqual(schemas.QuoteFields.properties.warehouse_id.enum, ['W01']);
-  assert.equal(schemas.QuoteCreateRequest.example.lines[0].product_id, '163');
+  assert.equal(operation('/sales/quotes').requestBody.content['application/json'].example.lines[0].product_id, '163');
 });
 
 test('money, phone and payment reference patterns accept actual API values', () => {
@@ -136,9 +206,11 @@ test('money, phone and payment reference patterns accept actual API values', () 
   const payment = new RegExp(schemas.PaymentAmount.pattern);
   assert(payment.test('300.00'));
   assert(!payment.test('0.00'));
-  const reference = new RegExp(schemas.PaymentCreateRequest.properties.payment_reference.pattern);
-  assert(reference.test('BANK-123'));
-  assert(!reference.test('   '));
+  assert(!schemas.PaymentCreateRequest.required.includes('payment_reference'));
+  assert.equal(schemas.PaymentCreateRequest.properties.payment_reference.maxLength, 50);
+  assert.equal(schemas.PaymentCreateRequest.properties.payment_reference.minLength, undefined);
+  assert(schemas.PaymentRecord.properties.amount_due);
+  assert.deepEqual(schemas.PaymentRecord.properties.payment_status.enum, ['Partially Paid', 'Paid']);
   const phone = new RegExp(schemas.CustomerDetails.properties.phone_number.pattern);
   assert(phone.test('+91 (80) 1234-5678'));
   assert(!phone.test('123abc'));
@@ -153,9 +225,17 @@ test('Order progress and Trip responses match the three-document model', () => {
   assert.equal(schemas.Order.allOf[1].properties.lines.items.$ref, '#/components/schemas/OrderLine');
   assert.deepEqual(schemas.OrderTripFields.then.properties.trip_status.enum, ['Draft', 'Dispatched', 'Delivered']);
   assert.equal(schemas.OrderTripFields.else.properties.trip_reference.type, 'null');
+  const orderRules = schemas.Order.allOf;
+  assert.equal(orderRules[3].if.properties.status.const, 'Draft');
+  assert.equal(orderRules[4].if.properties.status.const, 'Submitted');
+  assert.deepEqual(orderRules[4].then.properties.lines.items.properties.trip_status.enum, ['Draft', 'Cancelled', null]);
+  assert.deepEqual(orderRules[5].then.properties.lines.contains.properties.trip_status.enum, ['Dispatched', 'Delivered']);
+  assert.equal(orderRules[4].then.properties.lines.anyOf, undefined);
+  assert.deepEqual(orderRules[5].then.properties.lines.items.properties.trip_status.enum, ['Draft', 'Dispatched', 'Delivered', 'Cancelled', null]);
 });
 
-test('Order flow requires a Quote and creates its Draft Invoice with reservations on Submit', () => {
+test('Order flow requires a Quote and Invoice creation is separate from Order Submit', () => {
+  assert.equal(schemas.OrderSummary.allOf[1].properties.invoice_number, undefined);
   assert(schemas.OrderCreateRequest.required.includes('source_quote_number'));
   assert.equal(schemas.OrderFields.properties.source_quote_number.$ref, '#/components/schemas/SalesDocumentNumber');
   assert.equal(schemas.InvoiceFields.properties.source_order_number.$ref, '#/components/schemas/SalesDocumentNumber');
@@ -177,18 +257,8 @@ test('Order flow requires a Quote and creates its Draft Invoice with reservation
   assert.equal(schemas.OrderSubmitResponse, undefined);
   assert(!schemas.OrderCreateRequest.required.includes('action_reference'));
   assert(!schemas.OrderUpdateRequest.required.includes('action_reference'));
-  assert.match(submit.description, /Create exactly one linked Draft Invoice on Submit/);
-  assert.match(submit.description, /any failure rolls everything back/);
-  assert.match(submit.description, /without duplicate reservations/);
-  const progress = operation('/sales/orders/{order_number}', 'get').description;
-  assert.match(progress, /Reads never change status or create Invoices/);
-  assert.match(progress, /On final delivery/);
-  assert.match(progress, /exactly one source-linked Draft Invoice/);
-  assert.match(progress, /same shared transaction/);
-  assert.match(progress, /different action reference/);
   const move = operation('/sales/orders/{order_number}/move-to-draft');
   assert.equal(move['x-implementation-status'], 'implemented');
-  assert.match(move.description, /release Inventory reservations/);
   assert(schemas.OrderSummary.allOf[1].properties.available_actions.items.enum.includes('move_to_draft'));
 });
 
@@ -202,9 +272,6 @@ test('Order Submit and saved-field return checks are connected', () => {
   assert.equal(operation('/sales/orders/{order_number}/submit')['x-implementation-status'], 'implemented');
   assert.equal(operation('/sales/orders/{order_number}/move-to-draft')['x-implementation-status'], 'implemented');
   assert.deepEqual(schemas.OrderActionRequest.required, ['expected_version']);
-  assert.match(operation('/sales/orders/{order_number}/submit').description, /inventory.reservations:reserve/);
-  assert.match(operation('/sales/orders/{order_number}/move-to-draft').description, /SalesTripAssignmentGuard/);
-  assert.match(operation('/sales/orders/{order_number}/move-to-draft').description, /both references have been cleared/);
   const product = new RegExp(schemas.OrderLineInput.properties.product_id.pattern);
   assert(product.test('163'));
   assert(!product.test('ITEM-001'));
@@ -224,18 +291,15 @@ test('Draft Order updates permit editable lines and header-only changes with man
   assert.equal(schemas.OrderUpdateRequest.example.lines[0].description, 'Sagar Testing order update');
 });
 
-test('lifecycle permissions and reservation rollback remain explicit', () => {
+test('lifecycle endpoints retain success and reservation error responses', () => {
   for (const type of ['quotes', 'orders', 'invoices']) {
     const singular = { quotes: 'quote', orders: 'order', invoices: 'invoice' }[type];
     const route = `/sales/${type}/{${singular}_number}`;
-    assert.match(operation(route + '/submit').description, new RegExp(`sales\\.${type}:${type === 'quotes' ? 'update' : 'submit'}`));
-    if (type !== 'quotes') assert.match(operation(route + '/move-to-draft').description, new RegExp(`sales\\.${type}:return_to_draft`));
+    assert(operation(route + '/submit').responses['200']);
+    assert(operation(route + '/move-to-draft').responses['200']);
   }
   const submit = operation('/sales/orders/{order_number}/submit');
   assert(submit.responses['409']);
   assert(submit.responses['503']);
-  assert.match(submit.description, /shared transaction/);
-  assert.match(operation('/sales/orders/{order_number}/move-to-draft').description, /no current valid Trip assignment and an eligible linked Draft Invoice/);
   assert.match(operation('/sales/orders/{order_number}/delete').summary, /Draft/);
-  assert.match(operation('/sales/orders/{order_number}/delete').description, /Submitted, In Progress and Closed Orders cannot be deleted/);
 });

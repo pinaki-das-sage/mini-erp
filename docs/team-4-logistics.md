@@ -1,5 +1,9 @@
 # Team 4: Logistics
 
+Current Sales integration: [one whole Order per Trip](sales-logistics-handoff.md).
+Every Order line travels together on the same current Trip for its full saved quantity.
+Splitting an Order or a line across Trips is unsupported.
+
 **Team:** 2 developers + 1 QA. **Timebox:** 10 working days.  
 **Read with:** [project rules and acceptance mapping](../README.md) and [shared contracts and fixtures](./shared-contracts.md).  
 **People:** developers and QA assigned below; assign PM and primary/backup reviewer before kickoff.

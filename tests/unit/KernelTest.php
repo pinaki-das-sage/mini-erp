@@ -102,8 +102,7 @@ final class KernelTest extends TestCase
     {
         $db = $this->createMock(Connection::class);
         $runner = new MigrationRunner($db);
-        $directories = $runner->directories(dirname(__DIR__, 2) . '/database/migrations');
-        $plan = $runner->plan($directories['shared']);
+        $plan = $runner->plan(dirname(__DIR__, 2) . '/database/migrations/001-shared');
         $db->method('query')->willReturnCallback(static function (string $sql) use ($plan): array {
             if (str_contains($sql, 'USER_TABLES')) {
                 return array_fill(0, 14, ['TABLE_NAME' => 'fixture-table']);

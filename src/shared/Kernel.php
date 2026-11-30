@@ -14,6 +14,7 @@ use MiniErp\shared\security\AuthService;
 use MiniErp\shared\security\Security;
 use MiniErp\shared\security\UserService;
 use MiniErp\shared\view\Renderer;
+use MiniErp\sales\SalesPages;
 
 final class Kernel
 {
@@ -76,11 +77,11 @@ final class Kernel
                     "SELECT VERSION, CHECKSUM, STATUS FROM ME_MIGRATIONS WHERE COMPONENT = 'shared'",
                 ), null, 'VERSION');
                 $runner = new MigrationRunner($this->db());
-                $directories = $runner->directories(dirname(__DIR__, 2) . '/database/migrations');
-                if (!isset($directories['shared'])) {
+                $sharedDirectory = dirname(__DIR__, 2) . '/database/migrations/001-shared';
+                if (!is_dir($sharedDirectory)) {
                     throw new AppError('NOT_READY', 'Shared migration directory is missing.', 503);
                 }
-                $plan = $runner->plan($directories['shared']);
+                $plan = $runner->plan($sharedDirectory);
                 foreach ($plan as $migration) {
                     $current = $applied[$migration['version']] ?? null;
                     if ($current === null || $current['CHECKSUM'] !== $migration['checksum'] || $current['STATUS'] !== 'APPLIED') {
@@ -103,6 +104,11 @@ final class Kernel
                     return $this->page('shared/home.tpl', $actor->companyName, ['actor' => $actor]);
                 }
                 return $this->page('shared/security/login.tpl', 'Sign in to Mini ERP');
+            }
+            if ($path === '/modules/sales' || str_starts_with($path, '/modules/sales/')) {
+                $actor = $this->actor();
+                return (new SalesPages($this->db(), $this->paths, Security::csrfToken($this->session)))
+                    ->handle($method, $path, $actor, $input, $query);
             }
             if ($method === 'GET' && preg_match('#^/modules/(inventory|purchasing|sales|logistics)$#', $path, $match)) {
                 return $this->page($match[1] . '/index.tpl', ucfirst($match[1]), ['module' => $match[1], 'actor' => $this->actor()]);

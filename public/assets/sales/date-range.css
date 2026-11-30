@@ -1,0 +1,5 @@
+.sales-list-date-input { display: block; position: relative; }
+.sales-list-date-input input[type="text"] { padding-right: 2.75rem; }
+.sales-list-date-input input[type="date"] { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.sales-list-date-input button { display: flex; align-items: center; justify-content: center; position: absolute; right: 1px; top: 1px; bottom: 1px; width: 38px; padding: 0; background: transparent; color: #075a80; }
+.sales-list-date-input button:focus-visible { outline: 2px solid #075a80; outline-offset: -3px; }

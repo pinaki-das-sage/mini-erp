@@ -56,7 +56,7 @@ final class InventoryOrderAdapterTest extends TestCase
         self::assertCount(2, $db->reservations);
         self::assertSame($submitted['body'], $api->handle('POST', $url . '/submit', $request, $headers)['body']);
         self::assertCount(2, $db->reservations); self::assertCount(2, $db->sales->audit);
-        self::assertCount(3, $db->sales->documents); // One Draft Invoice on Submit.
+        self::assertCount(2, $db->sales->documents); // Submission reserves stock without creating an Invoice.
         self::assertSame(['move_to_draft'], $result['available_actions']);
         $returned = $api->handle('POST', $url . '/move-to-draft', ['expected_version' => 2], $headers);
         self::assertSame(200, $returned['status'], $returned['body']);
@@ -71,8 +71,14 @@ final class InventoryOrderAdapterTest extends TestCase
     {
         $db = new ReservationMemoryConnection(); $db->balances[163]['ON_HAND'] = 3;
         $service = $this->service($db); $order = $this->create($service);
-        $this->reject(fn () => $service->action($this->actor(), $order['order_number'], 'submit',
-            ['expected_version' => 1, 'action_reference' => 'shortage']), 'INSUFFICIENT_STOCK');
+        try {
+            $service->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => 1, 'action_reference' => 'shortage']);
+            self::fail('Expected stock shortage');
+        } catch (AppError $error) {
+            self::assertSame('INSUFFICIENT_STOCK', $error->errorCode);
+            self::assertSame(409, $error->status);
+            self::assertStringContainsString('Product ID 163:', $error->getMessage());
+        }
         self::assertSame(['ON_HAND' => 3, 'RESERVED' => 0], $db->balances[163]);
         self::assertSame([], $db->reservations); self::assertCount(1, $db->sales->actions);
         self::assertSame($order, $service->get($this->actor(), $order['order_number']));
@@ -92,6 +98,23 @@ final class InventoryOrderAdapterTest extends TestCase
         self::assertSame(array_column($changed['lines'], 'line_id'), array_column($submitted['lines'], 'line_id'));
     }
 
+    public function testApiShortageIdentifiesTheActualFailingProduct(): void
+    {
+        $db = new ReservationMemoryConnection(); $service = $this->service($db); $order = $this->create($service);
+        $service->update($this->actor(), $order['order_number'], ['expected_version' => 1, 'lines' => [
+            ['product_id' => '163', 'description' => 'Available product', 'quantity' => '1', 'unit_price' => '1'],
+            ['product_id' => '268', 'description' => 'Short product', 'quantity' => '999', 'unit_price' => '1'],
+        ]]);
+        $headers = ['authorization' => 'Bearer ' . str_repeat('a', 64), 'content-type' => 'application/json'];
+        $response = (new Api($db, Config::fromArray([])))->handle('POST', '/api/v1/sales/orders/' . $order['order_number'] . '/submit', ['expected_version' => 2], $headers);
+        self::assertSame(409, $response['status']);
+        $error = json_decode($response['body'], true)['error'];
+        self::assertSame('INSUFFICIENT_STOCK', $error['code']);
+        self::assertStringContainsString('Product ID 268:', $error['message']);
+        self::assertSame(0, $db->balances[163]['RESERVED']);
+        self::assertSame([], $db->reservations);
+    }
+
     public function testProductReferencesAndInventoryPermissionAreEnforced(): void
     {
         foreach (['inactive', 'warehouse', 'missing'] as $failure) {
@@ -107,20 +130,15 @@ final class InventoryOrderAdapterTest extends TestCase
         $db->sales->grants = ['sales.orders:submit', 'sales.quotes:read'];
         $this->reject(fn () => $service->action($this->actor(false), $order['order_number'], 'submit', ['expected_version' => 1]), 'FORBIDDEN');
         $db->sales->grants[] = 'inventory.reservations:reserve';
-        $this->reject(fn () => $service->action($this->actor(false), $order['order_number'], 'submit', ['expected_version' => 1]), 'FORBIDDEN');
-        $db->sales->grants[] = 'sales.invoices:create';
         self::assertSame('Submitted', $service->action($this->actor(false), $order['order_number'], 'submit', ['expected_version' => 1])['status']);
     }
 
-    public function testReleaseRequiresRealClaimLookupAndResubmissionRetainsHistory(): void
+    public function testReleaseRejectsClaimsAndResubmissionRetainsHistory(): void
     {
-        $db = new ReservationMemoryConnection(); $service = $this->service($db, false, 0, true);
+        $db = new ReservationMemoryConnection(); $service = $this->service($db, true, 1, true);
         $order = $this->create($service);
         $service->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => 1]);
-        $this->reject(fn () => $service->action($this->actor(), $order['order_number'], 'return_to_draft', ['expected_version' => 2]), 'DEPENDENCY_UNAVAILABLE');
-        self::assertSame(4, $db->balances[163]['RESERVED']);
-        $claimed = $this->service($db, true, 1, true);
-        $this->reject(fn () => $claimed->action($this->actor(), $order['order_number'], 'return_to_draft', ['expected_version' => 2]), 'QUANTITY_CONFLICT');
+        $this->reject(fn () => $service->action($this->actor(), $order['order_number'], 'return_to_draft', ['expected_version' => 2]), 'QUANTITY_CONFLICT');
         self::assertSame(4, $db->balances[163]['RESERVED']);
         $ready = $this->service($db, true, 0, true);
         $draft = $ready->action($this->actor(), $order['order_number'], 'return_to_draft', ['expected_version' => 2]);
@@ -128,7 +146,52 @@ final class InventoryOrderAdapterTest extends TestCase
         self::assertSame(['RELEASED', 'RELEASED'], array_column($db->reservations, 'RESERVATION_STATUS'));
         $submitted = $ready->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => 3]);
         self::assertSame('Submitted', $submitted['status']); self::assertCount(4, $db->reservations);
-        self::assertSame(4, $db->balances[163]['RESERVED']); self::assertCount(2, $db->sales->links);
+        self::assertSame(4, $db->balances[163]['RESERVED']); self::assertCount(1, $db->sales->links);
+    }
+
+    public function testReservationByIdKeepsReleasedHistorySeparateFromCurrentDraftClaims(): void
+    {
+        $db = new ReservationMemoryConnection(); $service = $this->service($db, true, 0, true);
+        $order = $this->create($service);
+        $service->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => 1]);
+        $oldId = $db->reservations[0]['RESERVATION_ID'];
+        $service->action($this->actor(), $order['order_number'], 'return_to_draft', ['expected_version' => 2]);
+        $service->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => 3]);
+        $currentId = $db->reservations[2]['RESERVATION_ID'];
+        $calls = 0;
+        $provider = new ReservationService($db, static function () use (&$calls): int { $calls++; return 1; });
+        $tx = new TransactionContext($db);
+        $history = $provider->getReservationById($this->actor(), $tx, $oldId);
+        self::assertSame('RELEASED', $history['status']); self::assertSame($oldId, $history['reservation_id']);
+        self::assertSame(0, $history['claimed_quantity']); self::assertSame(0, $history['releasable_quantity']);
+        self::assertSame(0, $calls); // Current-cycle claims must not be applied to released history.
+        $current = $provider->getReservationById($this->actor(), $tx, $currentId);
+        self::assertSame('ACTIVE', $current['status']); self::assertSame(1, $current['claimed_quantity']);
+        self::assertSame(2, $current['releasable_quantity']); self::assertSame(1, $calls);
+        $latest = $provider->getReservationDetail($this->actor(), $tx, 11, (int) $order['lines'][0]['line_id']);
+        self::assertSame($currentId, $latest['reservation_id']); self::assertSame(2, $calls);
+        $this->reject(fn () => $provider->getReservationById(new Actor('admin', 'admin', [], 8, true), $tx, $oldId), 'NOT_FOUND');
+        $this->reject(fn () => $provider->getReservationById($this->actor(false), $tx, $oldId), 'FORBIDDEN');
+        foreach ([0, 10000000000] as $invalid) {
+            $this->reject(fn () => $provider->getReservationById($this->actor(), $tx, $invalid), 'VALIDATION_ERROR');
+        }
+        $this->reject(fn () => $provider->getReservationById($this->actor(), $tx, 999), 'NOT_FOUND');
+        self::assertSame(4, $db->balances[163]['RESERVED']);
+    }
+
+    public function testDispatchedDetailsDoNotRunDraftClaimLookup(): void
+    {
+        $db = new ReservationMemoryConnection(); $service = $this->service($db, true, 0, true);
+        $order = $this->create($service);
+        $service->action($this->actor(), $order['order_number'], 'submit', ['expected_version' => 1]);
+        $db->reservations[0]['RESERVATION_STATUS'] = 'DISPATCHED';
+        $db->reservations[0]['TRIP_ID'] = 7; $db->reservations[0]['TRIP_LINE_ID'] = 501;
+        $provider = new ReservationService($db, static function (): int { throw new \LogicException('No Draft claim lookup for consumed stock.'); });
+        $tx = new TransactionContext($db);
+        $detail = $provider->getReservationDetail($this->actor(), $tx, 11, (int) $order['lines'][0]['line_id']);
+        self::assertSame('DISPATCHED', $detail['status']); self::assertSame(3, $detail['consumed_quantity']);
+        self::assertSame(0, $detail['claimed_quantity']); self::assertSame(0, $detail['active_quantity']);
+        self::assertSame($detail, $provider->getReservationById($this->actor(), $tx, $detail['reservation_id']));
     }
 
     public function testSalesAuditFailureRollsBackInventoryProviderWrites(): void
