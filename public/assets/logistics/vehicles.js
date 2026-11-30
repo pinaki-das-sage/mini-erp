@@ -25,8 +25,10 @@ export function initVehicles(context) {
       textCell(row, getField(vehicle, 'REGISTRATION_NUMBER', 'registration_number'));
       textCell(row, getField(vehicle, 'DESCRIPTION', 'description'));
       textCell(row, formatKilograms(getField(vehicle, 'CAPACITY', 'capacity')));
+      const inactive = getField(vehicle, 'is_active', 'ISACTIVE', 'active') === 'F';
+      const assigned = vehicle.assignment_status === 'ASSIGNED';
       activeCell(row, getField(vehicle, 'is_active', 'ISACTIVE', 'active'));
-      textCell(row, { ASSIGNED: 'Assigned', AVAILABLE: 'Available' }[vehicle.assignment_status] || '-');
+      textCell(row, inactive ? '-' : ({ ASSIGNED: 'Assigned', AVAILABLE: 'Available' }[vehicle.assignment_status] || '-'));
       const actionsCell = document.createElement('td');
       actionsCell.className = 'logistics-actions';
       actionsCell.append(makeButton('View', 'button-secondary', () => openRecord('vehicles', vehicle.id)));
@@ -34,7 +36,10 @@ export function initVehicles(context) {
         actionsCell.append(makeButton('Edit', 'button-secondary', () => openVehicleDialog('update', vehicle.id)));
       }
       if (capabilities.vehicles.delete) {
-        actionsCell.append(makeButton('Delete', 'button-danger', () => deleteVehicle(vehicle)));
+        const deleteButton = makeButton('Delete', 'button-danger', () => deleteVehicle(vehicle));
+        deleteButton.disabled = inactive || assigned;
+        deleteButton.title = inactive ? 'Vehicle is already inactive.' : assigned ? 'Assigned vehicles cannot be deleted.' : 'Deactivate this vehicle and keep its history.';
+        actionsCell.append(deleteButton);
       }
       if (actionsCell.children.length === 0) actionsCell.textContent = '-';
       row.append(actionsCell);
@@ -45,6 +50,15 @@ export function initVehicles(context) {
 
   const vehicleDialog = document.querySelector('#vehicle-dialog');
   const vehicleForm = document.querySelector('#vehicle-form');
+  // Apply hints here too so older server-rendered templates still show them.
+  for (const [name, placeholder] of Object.entries({
+    vehicle_code: 'e.g. 301',
+    registration_number: 'e.g. KA01AB1234',
+    capacity_kg: '5 - 2000 KG',
+    description: 'e.g. Refrigerated delivery truck',
+  })) {
+    vehicleForm.elements[name].placeholder = placeholder;
+  }
 
   const vehicleSubmit = document.querySelector('#vehicle-submit-button');
   const description = vehicleForm.elements.description;
@@ -66,6 +80,11 @@ export function initVehicles(context) {
     vehicleForm.reset();
     vehicleForm.dataset.mode = mode;
     vehicleForm.dataset.vehicleId = vehicleId === null ? '' : String(vehicleId);
+    for (const name of ['vehicle_code', 'registration_number']) {
+      const input = vehicleForm.elements[name];
+      input.closest('label').hidden = mode === 'update';
+      input.disabled = mode === 'update';
+    }
     document.querySelector('#vehicle-dialog-title').textContent = mode === 'create' ? 'Create Vehicle' : 'Edit Vehicle';
     vehicleSubmit.textContent = mode === 'create' ? 'Create Vehicle' : 'Save Vehicle';
     vehicleSubmit.disabled = true;
@@ -89,16 +108,18 @@ export function initVehicles(context) {
     event.preventDefault();
     setFormError(document.querySelector('#vehicle-form-error'), '');
     if (!vehicleForm.reportValidity()) return;
+    const isCreate = vehicleForm.dataset.mode === 'create';
     const payload = {
-      vehicle_code: Number(vehicleForm.elements.vehicle_code.value),
-      registration_number: vehicleForm.elements.registration_number.value.trim(),
       description: vehicleForm.elements.description.value.trim() || null,
       capacity: vehicleForm.elements.capacity_kg.value,
       is_active: vehicleForm.elements.isactive.value,
     };
+    if (isCreate) {
+      payload.vehicle_code = Number(vehicleForm.elements.vehicle_code.value);
+      payload.registration_number = vehicleForm.elements.registration_number.value.trim();
+    }
     vehicleSubmit.disabled = true;
     try {
-      const isCreate = vehicleForm.dataset.mode === 'create';
       const path = isCreate ? '/vehicles' : `/vehicles/${encodeURIComponent(vehicleForm.dataset.vehicleId)}/update`;
       const result = await apiRequest(path, { method: 'POST', payload });
       closeDialog(vehicleDialog);
@@ -114,7 +135,8 @@ export function initVehicles(context) {
   });
 
   const deleteVehicle = async (vehicle) => {
-    if (!window.confirm(`Delete Vehicle ${vehicle.vehicle_code} (${vehicle.registration_number})? Vehicles with Trip history must be deactivated from Edit instead.`)) return;
+    if (getField(vehicle, 'is_active', 'ISACTIVE', 'active') === 'F' || vehicle.assignment_status === 'ASSIGNED') return;
+    if (!window.confirm(`Delete Vehicle ${vehicle.vehicle_code} (${vehicle.registration_number})? This makes the vehicle inactive and preserves its record and trip history.`)) return;
     const button = [...document.querySelectorAll('#vehicles-table-body button')].find((item) => {
       return item.textContent === 'Delete'
         && item.closest('tr')?.firstElementChild?.textContent === String(vehicle.vehicle_code);
@@ -124,13 +146,15 @@ export function initVehicles(context) {
     for (const actionButton of actionButtons) actionButton.disabled = true;
     try {
       const result = await apiRequest(`/vehicles/${encodeURIComponent(vehicle.id)}/delete`, { method: 'POST', payload: {} });
-      if (result.deleted !== true && result.deactivated !== true) {
-        throw new Error('The server returned an unexpected Vehicle delete response. Refresh and check its state.');
+      if (result.deactivated !== true) {
+        throw new Error('The server did not confirm vehicle deactivation. Refresh and check its state.');
       }
       if (await loadList('vehicles')) {
-        setListMessage('vehicles', `Vehicle ${vehicle.vehicle_code} was deleted.`);
+        setListMessage('vehicles', `Vehicle ${vehicle.vehicle_code} was deactivated.`);
       }
     } catch (error) {
+      // Availability may have changed after this row was loaded.
+      if (error.status === 409) await loadList('vehicles');
       setListMessage('vehicles', errorMessage(error), true);
     } finally {
       if (actionRow?.isConnected) {

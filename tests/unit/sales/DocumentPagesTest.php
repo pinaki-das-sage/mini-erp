@@ -56,10 +56,19 @@ final class DocumentPagesTest extends TestCase
         self::assertSame(200, $form['status']);
         self::assertStringContainsString('action="/training/modules/sales/quotes/new"', $form['body']);
         self::assertStringContainsString('data-add-line', $form['body']);
+        self::assertMatchesRegularExpression('/<select\b[^>]*name="lines\[0\]\[product_id\]"[^>]*required/s', $form['body']);
+        self::assertStringContainsString('Test SKU — 163', $form['body']);
+        self::assertStringNotContainsString('id="document-products"', $form['body']);
+        self::assertMatchesRegularExpression('/<select\b[^>]*name="customer_code"[^>]*required/s', $form['body']);
+        self::assertStringContainsString('Example Traders — CUST-001', $form['body']);
+        self::assertStringNotContainsString('id="document-customers"', $form['body']);
         $response = $pages->handle('POST', $base . '/new', $this->actor(), $this->quoteInput(), []);
         self::assertSame(303, $response['status']);
         $number = basename($response['headers']['Location']);
         $path = $base . '/' . $number;
+        $edit = $pages->handle('GET', $path . '/edit', $this->actor(), [], []);
+        self::assertStringContainsString('<option value="163" selected>Test SKU — 163</option>', $edit['body']);
+        self::assertStringContainsString('<option value="CUST-001" selected>Example Traders — CUST-001</option>', $edit['body']);
         $html = $pages->handle('GET', $path, $this->actor(), [], [])['body'];
         self::assertStringContainsString('&lt;Item&gt;', $html);
         self::assertStringContainsString('data-document-back', $html);
@@ -134,6 +143,9 @@ final class DocumentPagesTest extends TestCase
         $form = $pages->handle('GET', $base . '/new', $this->actor(), [], ['source_quote_number' => 'SQ-000000000000010']);
         self::assertSame(200, $form['status']);
         self::assertStringContainsString('value="SQ-000000000000010"', $form['body']);
+        self::assertMatchesRegularExpression('/<select\b[^>]*name="source_quote_number"[^>]*required/s', $form['body']);
+        self::assertStringContainsString('<option value="SQ-000000000000010" selected>', $form['body']);
+        self::assertStringNotContainsString('id="source-quotes"', $form['body']);
         self::assertStringNotContainsString('name="lines[', $form['body']);
         self::assertStringNotContainsString('customer_po_number', $form['body']);
         $response = $pages->handle('POST', $base . '/new', $this->actor(), $this->request('order-create', [
@@ -298,6 +310,52 @@ final class DocumentPagesTest extends TestCase
             $html = $pages->handle('GET', $path, $this->actor(false), [], [])['body'];
             self::assertStringContainsString($used ? 'Create Order</button>' : 'Create Order</a>', $html);
         }
+    }
+
+    public function testOrderDropdownListsOnlyEligibleSubmittedQuotesAndExplainsEmptyList(): void
+    {
+        $memory = new OrderMemoryConnection();
+        $memory->documents[20] = [...$memory->documents[10], 'RECORD#' => 20,
+            'DOCUMENT_NUMBER' => 'SQ-DRAFT', 'STATUS' => 'DRAFT'];
+        $memory->documents[30] = [...$memory->documents[10], 'RECORD#' => 30, 'DOCUMENT_NUMBER' => 'SQ-CLAIMED'];
+        $memory->links[] = ['CNY#' => 7, 'SOURCE_DOCUMENT_RECORD#' => 30, 'TARGET_DOCUMENT_RECORD#' => 99];
+        $memory->documents[40] = [...$memory->documents[10], 'RECORD#' => 40,
+            'DOCUMENT_NUMBER' => 'SQ-FOREIGN', 'CNY#' => 8];
+        $pages = new DocumentPages($this->connection($memory), new WebPath(), 'csrf', 'order');
+        $html = $pages->handle('GET', '/modules/sales/orders/new', $this->actor(), [], [])['body'];
+        self::assertStringContainsString('<option value="SQ-000000000000010"', $html);
+        foreach (['SQ-DRAFT', 'SQ-CLAIMED', 'SQ-FOREIGN'] as $excluded) {
+            self::assertStringNotContainsString('<option value="' . $excluded . '"', $html);
+        }
+        $memory->documents = [];
+        $html = $pages->handle('GET', '/modules/sales/orders/new', $this->actor(), [], [])['body'];
+        self::assertStringContainsString('No eligible Submitted Quotes are available.', $html);
+    }
+
+    public function testCustomerDropdownRetainsRejectedCodeOutsideAvailableList(): void
+    {
+        $memory = new QuoteMemoryConnection();
+        $db = $this->connection($memory);
+        $pages = new DocumentPages($db, new WebPath(), 'csrf', 'quote', new QuoteService($db));
+        $input = $this->quoteInput();
+        $input['customer_code'] = 'CUST-MISSING';
+        $response = $pages->handle('POST', '/modules/sales/quotes/new', $this->actor(), $input, []);
+        self::assertSame(400, $response['status']);
+        self::assertStringContainsString('<option value="CUST-MISSING" selected>CUST-MISSING (not in available list)</option>', $response['body']);
+        self::assertStringNotContainsString('<option value="CUST-001" selected>', $response['body']);
+    }
+
+    public function testProductDropdownRetainsRejectedSelectionOutsideAvailableList(): void
+    {
+        $memory = new QuoteMemoryConnection();
+        $db = $this->connection($memory);
+        $pages = new DocumentPages($db, new WebPath(), 'csrf', 'quote', new QuoteService($db));
+        $input = $this->quoteInput();
+        $input['lines'][0]['product_id'] = '999';
+        $response = $pages->handle('POST', '/modules/sales/quotes/new', $this->actor(), $input, []);
+        self::assertSame(400, $response['status']);
+        self::assertStringContainsString('<option value="999" selected>Product 999 (not in available list)</option>', $response['body']);
+        self::assertStringNotContainsString('<option value="163" selected>', $response['body']);
     }
 
     public function testQuoteOrderLookupScopesBothDocumentsAndLinkToTheCompany(): void

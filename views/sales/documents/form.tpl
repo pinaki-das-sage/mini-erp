@@ -9,9 +9,16 @@
             <h2>{if $data.isNew}New{else}Edit Draft{/if} {$data.documentLabel}</h2>
             {if $data.kind === 'order' && $data.isNew}
                 <p>Select a Submitted Quote. Its Customer, warehouse, shipping address, payment terms and all item lines will be copied.</p>
-                <label>Source Quote number *<input name="source_quote_number" maxlength="20" value="{$data.document.source_quote_number}" list="source-quotes" placeholder="SQ-000000000000001" required></label>
-                <datalist id="source-quotes">{foreach $data.sources as $source}<option value="{$source.quote_number}">{$source.customer_code} · {$source.document_total}</option>{/foreach}</datalist>
-                <small>Suggestions show up to 100 eligible Quotes. You can also enter another Submitted Quote number.</small>
+                <label>Source Quote number *
+                    <select name="source_quote_number" required>
+                        <option value="">Select a Submitted Quote</option>
+                        {foreach $data.sources as $source}
+                            <option value="{$source.quote_number}" {if $data.document.source_quote_number === $source.quote_number}selected{/if}>{$source.quote_number} — {$source.customer_code} — {$source.document_total}</option>
+                        {/foreach}
+                    </select>
+                </label>
+                {if !$data.sources}<p>No eligible Submitted Quotes are available.</p>{/if}
+                <small>Shows up to 100 Submitted Quotes that are not already linked to an Order.</small>
             {elseif $data.kind === 'order'}
                 <dl class="document-summary">
                     <div><dt>Source Quote</dt><dd>{$data.document.source_quote_number}</dd></div><div><dt>Customer</dt><dd>{$data.document.customer_code}</dd></div>
@@ -20,10 +27,22 @@
                 </dl>
             {else}
                 <div class="document-grid">
-                    <label>Customer code *<input name="customer_code" value="{$data.document.customer_code}" maxlength="20" list="document-customers" required></label>
+                    <label>Customer *
+                        <select name="customer_code" required>
+                            <option value="">Select a customer</option>
+                            {assign var=selectedCustomerFound value=false}
+                            {foreach $data.customers as $customer}
+                                {if $data.document.customer_code === $customer.CUSTOMER_CODE}{assign var=selectedCustomerFound value=true}{/if}
+                                <option value="{$customer.CUSTOMER_CODE}" {if $data.document.customer_code === $customer.CUSTOMER_CODE}selected{/if}>{$customer.CUSTOMER_NAME} — {$customer.CUSTOMER_CODE}</option>
+                            {/foreach}
+                            {if $data.document.customer_code !== '' && !$selectedCustomerFound}
+                                <option value="{$data.document.customer_code}" selected>{$data.document.customer_code} (not in available list)</option>
+                            {/if}
+                        </select>
+                    </label>
                     <input type="hidden" name="warehouse_id" value="W01">
                 </div>
-                <datalist id="document-customers">{foreach $data.customers as $customer}<option value="{$customer.CUSTOMER_CODE}">{$customer.CUSTOMER_NAME}</option>{/foreach}</datalist>
+                {if !$data.customers}<p>No active customers are available in the list.</p>{/if}
             {/if}
             <div class="document-grid">
                 {if $data.kind === 'quote'}
@@ -46,9 +65,8 @@
         </div>
         {if $data.kind === 'quote' || !$data.isNew}
             <div class="panel">
-                <h2>Items</h2><p>Enter a Product ID or select a suggested item. Quantities must be positive whole numbers.</p>
+                <h2>Items</h2><p>Select a product by SKU and Product ID. Quantities must be positive whole numbers.</p>
                 <input type="hidden" name="lines_present" value="1">
-                <datalist id="document-products">{foreach $data.products as $product}<option value="{$product.PRODUCT_ID}">{$product.SKU}</option>{/foreach}</datalist>
                 <div class="table-scroll"><table class="document-lines"><thead><tr><th scope="col">Line</th><th scope="col">Product ID</th><th scope="col">Description</th><th scope="col">Quantity</th><th scope="col">Unit price</th><th scope="col">Amount</th><th scope="col">Actions</th></tr></thead>
                     <tbody data-document-lines>{foreach $data.document.lines as $index => $line}{include file='sales/documents/line.tpl' index=$index line=$line}{/foreach}</tbody>
                 </table></div>

@@ -71,6 +71,28 @@ test('Customer contract matches the updated backend without changing login compa
   assert(spec.paths['/sales/customers/{id}/update']);
 });
 
+test('Customer writes require both contacts and document pair-based duplicate validation', () => {
+  const create = schemas.CustomerCreateRequest;
+  const update = schemas.CustomerUpdateRequest;
+  const example = operation('/sales/customers').requestBody.content['application/json'].example;
+  for (const field of ['email_address', 'phone_number']) {
+    assert(create.required.includes(field));
+    assert(example[field]);
+    assert(!(update.required || []).includes(field), 'Partial updates can retain saved contacts.');
+    const ref = create.allOf[1].properties[field].$ref;
+    assert.equal(update.allOf[1].properties[field].$ref, ref);
+    assert.equal(schemas[ref.split('/').at(-1)].minLength, 1);
+  }
+  assert.equal(schemas.CustomerEmailInput.format, 'email');
+  const phone = new RegExp(schemas.CustomerPhoneInput.pattern);
+  assert(phone.test('+91 (98765) 43210'));
+  for (const invalid of ['', '   ', '+ ()--', '123abc']) assert(!phone.test(invalid));
+  assert.match(create.description, /both contacts match the same existing Customer/);
+  assert.match(update.description, /exclude the current Customer/);
+  assert.match(spec.components.responses.CustomerQuoteError.description,
+    /A customer with this email address and phone number already exists\./);
+});
+
 test('Quote contract matches optional retry keys, workflow grants and joined Customer name', () => {
   for (const name of ['QuoteCreateRequest', 'QuoteUpdateRequest', 'QuoteActionRequest']) {
     assert(!schemas[name].required.includes('action_reference'));

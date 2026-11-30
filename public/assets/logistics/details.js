@@ -29,11 +29,11 @@ export function initRecordDetails({ apiRequest, formatKilograms, errorMessage, s
       appendDetails(content, 'Record details', resource === 'vehicles' ? [
         ['Vehicle ID', record.id], ['Vehicle code', record.vehicle_code], ['Registration', record.registration_number],
         ['Capacity (KG)', formatKilograms(record.capacity)], ['Description', record.description], ['Status', active],
-        ['Availability', {AVAILABLE:'Available',ASSIGNED:'Assigned'}[record.assignment_status] || 'Not supplied']
+        ['Availability', record.is_active === 'F' ? '-' : ({ AVAILABLE: 'Available', ASSIGNED: 'Assigned' }[record.assignment_status] || 'Not supplied')]
       ] : [
         ['Driver ID', record.id], ['Driver code', record.driver_code], ['First name', record.first_name], ['Last name', record.last_name],
         ['Linked user ID', record.user_id], ['Phone', record.phone], ['Licence number', record.licence_number], ['Licence expiry', record.licence_expiry], ['Status', active],
-        ['Assignment', {AVAILABLE:'Available',ASSIGNED:'Assigned'}[record.assignment_status] || 'Not supplied']
+        ['Assignment', record.isactive === 'F' ? '-' : ({ AVAILABLE: 'Available', ASSIGNED: 'Assigned' }[record.assignment_status] || 'Not supplied')]
       ]);
     } catch (failure) {
       if (request === sequence && dialog.open) setFormError(error, errorMessage(failure));

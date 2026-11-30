@@ -23,6 +23,7 @@ final class CustomerServiceTest extends TestCase
     private function input(string $reference = 'create-1'): array
     {
         return ['action_reference' => $reference, 'customer_name' => ' Example Traders ',
+            'email_address' => 'accounts+' . $reference . '@example.com', 'phone_number' => '+91 98765 43210',
             'billing_address_line_1' => '12 Market Road', 'city' => 'Bengaluru', 'country' => 'India', 'postal_code' => '001234'];
     }
 
@@ -135,6 +136,7 @@ final class CustomerServiceTest extends TestCase
             if (str_contains($sql, 'FROM ME_OBJECTS')) {
                 return [['ACTIVE' => 1, 'ALLOW_CREATE' => 1]];
             }
+            if (str_contains($sql, 'REGEXP_REPLACE(PHONE_NUMBER')) { return []; }
             if ($number instanceof DatabaseError) {
                 throw $number;
             }
@@ -228,7 +230,9 @@ final class CustomerServiceTest extends TestCase
         return [
             [['customer_name' => '   ']], [['customer_name' => str_repeat('x', 101)]],
             [['customer_code' => 'A/B']], [['customer_code' => 'CUST-001']], [['customer_code' => null]],
-            [['email_address' => 'not-email']], [['phone_number' => '123abc']],
+            [['email_address' => 'not-email']], [['email_address' => '']], [['email_address' => '   ']],
+            [['email_address' => null]], [['phone_number' => '123abc']], [['phone_number' => '']],
+            [['phone_number' => '   ']], [['phone_number' => null]], [['phone_number' => '+ ()--']],
             [['postal_code' => 123]], [['country' => null]], [['is_active' => true]], [['payment_terms' => '']],
             [['notes' => null]], [['company_id' => 8]], [['id' => 5]], [['amount_customer_owes_us' => '20.00']],
         ];
@@ -248,7 +252,8 @@ final class CustomerServiceTest extends TestCase
 
     public function testMissingRequiredFieldsUseBusinessLabels(): void
     {
-        foreach (['customer_name' => 'Customer Name', 'billing_address_line_1' => 'Billing Address Line 1', 'city' => 'City', 'country' => 'Country'] as $key => $label) {
+        foreach (['customer_name' => 'Customer Name', 'email_address' => 'Email Address', 'phone_number' => 'Phone Number',
+            'billing_address_line_1' => 'Billing Address Line 1', 'city' => 'City', 'country' => 'Country'] as $key => $label) {
             $db = new CustomerMemoryConnection();
             $input = $this->input();
             unset($input[$key]);
@@ -459,10 +464,94 @@ final class CustomerServiceTest extends TestCase
         foreach (array_keys($db->actions) as $key) {
             self::assertMatchesRegularExpression('/\A7:[a-f0-9]{32}\z/', $key);
         }
-        $second = $api->handle('POST', '/api/v1/sales/customers', $input, $headers);
+        $second = $api->handle('POST', '/api/v1/sales/customers', [...$input, 'email_address' => 'second@example.com'], $headers);
         self::assertSame(201, $second['status']);
         self::assertSame('CUST-002', json_decode($second['body'], true)['result']['customer_code']);
         self::assertCount(6, $db->actions);
+    }
+
+    public function testDuplicateRequiresBothNormalizedContactsOnTheSameCustomer(): void
+    {
+        $db = new CustomerMemoryConnection();
+        $service = new CustomerService($db);
+        $first = [...$this->input(), 'email_address' => 'Accounts@Example.com', 'phone_number' => '+91 (98765) 43210'];
+        $service->create($this->actor(), $first);
+        $duplicate = [...$this->input('duplicate-contact'), 'customer_name' => 'Another name',
+            'email_address' => ' accounts@example.COM ', 'phone_number' => '919876543210'];
+        $this->rejection(fn () => $service->create($this->actor(), $duplicate), 'DUPLICATE_CUSTOMER', 409);
+        self::assertCount(1, $db->customers);
+        self::assertCount(1, $db->audit);
+        self::assertArrayNotHasKey('7:duplicate-contact', $db->actions);
+        self::assertSame(2, $db->nextCode, 'Duplicate contacts must not consume a Customer Code.');
+
+        // Either contact alone can be shared, and matches on two different rows are allowed.
+        $service->create($this->actor(), [...$this->input('same-phone'), 'email_address' => 'other@example.com']);
+        $service->create($this->actor(), [...$this->input('same-email'),
+            'email_address' => 'accounts@example.com', 'phone_number' => '1234567890']);
+        $service->create($this->actor(), [...$this->input('split-matches'),
+            'email_address' => 'other@example.com', 'phone_number' => '1234567890']);
+        self::assertCount(4, $db->customers);
+        $otherCompany = $service->create($this->actor(8), $first);
+        self::assertSame(5, $otherCompany['id']);
+    }
+
+    public function testInactiveCustomersAlsoPreventDuplicateContacts(): void
+    {
+        $db = new CustomerMemoryConnection();
+        $service = new CustomerService($db);
+        $service->create($this->actor(), [...$this->input(), 'is_active' => 'F']);
+        $this->rejection(fn () => $service->create($this->actor(), [...$this->input('duplicate-inactive'),
+            'email_address' => $this->input()['email_address']]), 'DUPLICATE_CUSTOMER', 409);
+    }
+
+    public function testUpdatesExcludeSelfAndValidateTheCompleteContactPair(): void
+    {
+        $db = new CustomerMemoryConnection();
+        $service = new CustomerService($db);
+        $first = $service->create($this->actor(), $this->input());
+        $service->update($this->actor(), '1', ['email_address' => strtoupper($first['email_address']),
+            'phone_number' => '919876543210']);
+        $service->create($this->actor(), $this->input('second'));
+        $this->rejection(fn () => $service->update($this->actor(), '2',
+            ['email_address' => $first['email_address']]), 'DUPLICATE_CUSTOMER', 409);
+        self::assertSame('accounts+second@example.com', $db->customers[2]['EMAIL_ADDRESS']);
+
+        $service->update($this->actor(), '2', ['phone_number' => '1234567890']);
+        $service->update($this->actor(), '2', ['email_address' => $first['email_address']]);
+        $this->rejection(fn () => $service->update($this->actor(), '2',
+            ['phone_number' => '+91 (98765) 43210']), 'DUPLICATE_CUSTOMER', 409);
+        foreach (['email_address', 'phone_number'] as $field) {
+            foreach (['', '   ', null] as $empty) {
+                $this->rejection(fn () => $service->update($this->actor(), '1', [$field => $empty]), 'VALIDATION_ERROR');
+            }
+        }
+    }
+
+    public function testLegacyMissingContactsMustBeCompletedBeforeEditing(): void
+    {
+        foreach (['EMAIL_ADDRESS', 'PHONE_NUMBER'] as $missing) {
+            $db = new CustomerMemoryConnection();
+            $service = new CustomerService($db);
+            $service->create($this->actor(), $this->input());
+            $db->customers[1][$missing] = null;
+            $this->rejection(fn () => $service->update($this->actor(), '1', ['city' => 'Delhi']), 'VALIDATION_ERROR');
+            self::assertSame('Bengaluru', $db->customers[1]['CITY']);
+            $saved = $service->update($this->actor(), '1', ['city' => 'Delhi',
+                'email_address' => 'complete@example.com', 'phone_number' => '1234567890']);
+            self::assertSame('Delhi', $saved['city']);
+        }
+    }
+
+    public function testDuplicateContactIsReportedByApiWithoutPersistingCustomer(): void
+    {
+        $db = new CustomerMemoryConnection();
+        $api = new Api($db, Config::fromArray([]));
+        $headers = ['authorization' => 'Bearer ' . str_repeat('a', 64), 'content-type' => 'application/json'];
+        self::assertSame(201, $api->handle('POST', '/api/v1/sales/customers', $this->input(), $headers)['status']);
+        $response = $api->handle('POST', '/api/v1/sales/customers', [...$this->input(), 'action_reference' => 'duplicate'], $headers);
+        self::assertSame(409, $response['status']);
+        self::assertSame('DUPLICATE_CUSTOMER', json_decode($response['body'], true)['error']['code']);
+        self::assertCount(1, $db->customers);
     }
 
     public function testExplicitInvalidReferencesAreRejectedRatherThanReplaced(): void
@@ -630,6 +719,18 @@ final class CustomerMemoryConnection implements Connection
             return $row === null ? [] : [$row];
         }
         if (str_contains($sql, 'FROM ME_OE_CUSTOMERS')) {
+            if (isset($parameters['contact_email'])) {
+                TestCase::assertStringContainsString('AND LOWER(TRIM(EMAIL_ADDRESS)) = :contact_email', $sql);
+                TestCase::assertStringContainsString('AND REGEXP_REPLACE(PHONE_NUMBER', $sql);
+                if (isset($parameters['exclude_id'])) {
+                    TestCase::assertStringContainsString('RECORD# <> :exclude_id', $sql);
+                }
+                return array_values(array_filter($this->customers, static fn (array $row): bool =>
+                    $row['CNY#'] === $parameters['company_id']
+                    && (!isset($parameters['exclude_id']) || $row['RECORD#'] !== $parameters['exclude_id'])
+                    && strtolower(trim($row['EMAIL_ADDRESS'] ?? '')) === $parameters['contact_email']
+                    && preg_replace('/[^0-9]/', '', $row['PHONE_NUMBER'] ?? '') === $parameters['contact_phone']));
+            }
             if (isset($parameters['id']) && !str_contains($sql, 'RECORD# = :id')) {
                 throw new \LogicException('Customer lookup must use RECORD#.');
             }

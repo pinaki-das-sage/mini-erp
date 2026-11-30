@@ -146,18 +146,20 @@ final class VehicleService
         $this->validator->validateDelete($input);
         $this->connection->begin();
         try {
-            $this->repository->findById($actor->companyId, $id, true);
-            if ($this->repository->hasTripHistory($actor->companyId, $id)) {
-                throw new AppError('REFERENCED_RECORD', 'Vehicle has trip history and cannot be deleted. Deactivate it when available.', 409);
+            $vehicle = $this->repository->findById($actor->companyId, $id, true);
+            if ($this->repository->hasActiveTrip($actor->companyId, $id)) {
+                throw new AppError('RESOURCE_IN_USE', 'Vehicle cannot be deleted while assigned to a Draft or Dispatched Trip.', 409);
             }
-            $this->repository->delete($actor->companyId, $id);
+            // Delete is administrative deactivation; preserve the record and all trip history.
+            // Repeated requests for an already inactive, unassigned vehicle are harmless.
+            if ($vehicle['ISACTIVE'] !== 'F') {
+                $auditUserId = $this->repository->auditUserId($actor->companyId, $actor->id);
+                $this->repository->deactivate($actor->companyId, $id, $auditUserId);
+            }
             $this->connection->commit();
-            return ['id' => $id, 'deleted' => true];
+            return ['id' => $id, 'deleted' => false, 'deactivated' => true, 'is_active' => 'F', 'assignment_status' => 'UNAVAILABLE'];
         } catch (\Throwable $error) {
             $this->connection->rollback();
-            if ($error instanceof DatabaseError && $error->oracleCode === 2292) {
-                throw new AppError('REFERENCED_RECORD', 'Vehicle is referenced by another record and cannot be deleted.', 409);
-            }
             throw $error;
         }
     }
