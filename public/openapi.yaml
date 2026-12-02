@@ -3806,10 +3806,7 @@ components:
       pattern: ^[A-Za-z0-9_-]+$
     CustomerCreateRequest:
       type: object
-      description: Email and phone are mandatory. A Customer is rejected with HTTP 409 (DUPLICATE_CUSTOMER) only
-        when both contacts match the same existing Customer in the signed-in company. Email comparison ignores
-        case and surrounding spaces; phone comparison ignores formatting characters. Inactive Customers are
-        included in the check.
+      description: Email and phone are mandatory. A Customer is rejected with HTTP 409 (DUPLICATE_CUSTOMER) only when both contacts match the same existing Customer in the signed-in company. Email comparison ignores case and surrounding spaces; phone comparison ignores formatting characters. Inactive Customers are included in the check.
       allOf:
         - { $ref: "#/components/schemas/CustomerDetails" }
         - type: object
@@ -3859,14 +3856,7 @@ components:
         - required:
             - is_active
       unevaluatedProperties: false
-      description: Omitted fields retain values; empty string clears optional text except email and phone, which
-        cannot be cleared. The resulting Customer must have both valid contacts, so existing Customers with
-        missing contacts must supply them when edited. Reject with HTTP 409 (DUPLICATE_CUSTOMER) when both
-        normalized contacts match the same other Customer in the signed-in company, including inactive
-        Customers; exclude the current Customer. Email comparison ignores case and surrounding spaces; phone
-        comparison ignores formatting characters. Supply at least one editable field. Generated id, Customer
-        Code and calculated balance cannot be changed. is_active deactivates/reactivates. Customer updates use
-        no revision token; the last committed change to each supplied field wins.
+      description: Omitted fields retain values; empty string clears optional text except email and phone, which cannot be cleared. The resulting Customer must have both valid contacts, so existing Customers with missing contacts must supply them when edited. Reject with HTTP 409 (DUPLICATE_CUSTOMER) when both normalized contacts match the same other Customer in the signed-in company, including inactive Customers; exclude the current Customer. Email comparison ignores case and surrounding spaces; phone comparison ignores formatting characters. Supply at least one editable field. Generated id, Customer Code and calculated balance cannot be changed. is_active deactivates/reactivates. Customer updates use no revision token; the last committed change to each supplied field wins.
     CustomerEmailInput:
       type: string
       minLength: 1
@@ -8152,10 +8142,11 @@ components:
         - Customer Code may contain only letters, numbers and hyphens.
 
         - Enter a valid Email Address.
-
-        - Enter a valid Phone Number. - Enter Email Address. - Enter Phone Number. - A customer with this
-        email address and phone number already exists. - Enter Country.
-
+        - Enter a valid Phone Number.
+        - Enter Email Address.
+        - Enter Phone Number.
+        - A customer with this email address and phone number already exists.
+        - Enter Country.
         - Country must be 80 characters or fewer.
 
         - Select a valid Is Active value (T or F).
