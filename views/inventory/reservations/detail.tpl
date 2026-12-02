@@ -37,7 +37,9 @@
         </div>
         <a class="reservation-trip-close" href="#">Close</a>
       </div>
-      {if $data.trip_line === null}
+      {if $data.trip_line_forbidden|default:false}
+        <div class="reservation-notice"><strong>Trip details unavailable.</strong> You do not have permission to read Logistics trips.</div>
+      {elseif $data.trip_line === null}
         <div class="reservation-notice"><strong>Trip line not found.</strong> Line {$data.trip_line_id} is not saved on trip {$data.trip_id} in Logistics.</div>
       {else}
         <div class="reservation-trip-section">

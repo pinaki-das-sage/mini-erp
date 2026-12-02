@@ -27,13 +27,15 @@ final class ReservationWebTest extends TestCase
             'RESERVED_QUANTITY' => 5, 'RESERVATION_STATUS' => $status, 'TRIP_ID' => null, 'TRIP_LINE_ID' => null];
     }
 
-    private function connection(array $rows = [], int $total = 0, bool $granted = true, ?string $unitLabel = 'box'): Connection
+    private function connection(array $rows = [], int $total = 0, bool $granted = true, ?string $unitLabel = 'box', bool $denyLogisticsRead = false): Connection
     {
         $db = $this->createMock(Connection::class);
         $db->expects(self::never())->method('execute');
         $db->expects(self::never())->method('executeSchema');
-        $db->method('query')->willReturnCallback(static function (string $sql, array $params = []) use ($rows, $total, $granted, $unitLabel): array {
-            if (str_contains($sql, 'FROM ME_OBJECTS')) { return [['ACTIVE' => 1, 'ALLOW_READ' => 1]]; }
+        $db->method('query')->willReturnCallback(static function (string $sql, array $params = []) use ($rows, $total, $granted, $unitLabel, $denyLogisticsRead): array {
+            if (str_contains($sql, 'FROM ME_OBJECTS')) {
+                return [['ACTIVE' => 1, 'ALLOW_READ' => $denyLogisticsRead && $params['object'] === 'logistics.trips' ? 0 : 1]];
+            }
             if (str_contains($sql, 'FROM ME_USER_PERMISSIONS')) { return $granted ? [['USER_ID' => 'tester']] : []; }
             if (str_contains($sql, 'FROM ME_LOG_TRIP_LINES L')) {
                 self::assertSame(102, $params['trip_id']);
@@ -240,6 +242,20 @@ final class ReservationWebTest extends TestCase
             self::assertStringContainsString($expected, $html);
         }
         self::assertStringNotContainsString('/trips/', $html);
+    }
+
+    public function testReservationDetailRemainsAvailableWithoutLogisticsTripReadPermission(): void
+    {
+        $row = ['TRIP_ID' => 102, 'TRIP_LINE_ID' => 103] + $this->row(22, 'DISPATCHED');
+        $db = $this->connection([$row], 1, denyLogisticsRead: true);
+        $web = new ReservationWeb($db, new WebPath('/lab'));
+        $page = $web->handle('GET', '/modules/inventory/reservations/22', [], $this->actor(admin: false));
+        self::assertSame('inventory/reservations/detail.tpl', $page['view']);
+        self::assertSame(22, $page['data']['reservation_id']);
+        self::assertTrue($page['data']['trip_line_forbidden']);
+        $html = (new Renderer(new WebPath('/lab')))->render($page['view'], $page['title'], 'csrf', $page['data']);
+        self::assertStringContainsString('You do not have permission to read Logistics trips.', $html);
+        self::assertStringNotContainsString('TR-102', $html);
     }
 
     public function testSmartyRendersActualClaimsAndEscapesErrorText(): void
