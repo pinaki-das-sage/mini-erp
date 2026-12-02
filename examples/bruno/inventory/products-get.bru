@@ -31,7 +31,7 @@ tests {
     const body = res.getBody();
     expect(res.getStatus()).to.equal(200);
     expect(body.success).to.equal(true);
-    expect(body.result.warehouse_id).to.equal("W01");
+    expect(body.result.warehouseId).to.equal("W01");
   });
 }
 
