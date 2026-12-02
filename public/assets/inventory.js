@@ -26,7 +26,7 @@ if (productForm) {
         status.textContent = result.error.message;
         return;
       }
-      window.location.assign(inventoryUrl(`/modules/inventory/products?q=${encodeURIComponent(result.result.sku)}`));
+      window.location.assign(inventoryUrl(`/modules/inventory/products?sku=${encodeURIComponent(result.result.sku)}`));
     } catch {
       status.textContent = 'No confirmed response. Check the product list before trying again.';
     } finally {
