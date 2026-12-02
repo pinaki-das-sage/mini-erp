@@ -133,6 +133,8 @@ components omit their numeric prefixes (`001-shared` remains `shared`), so
 directory moves do not replay already-applied migrations or require a ledger conversion. Migration filenames
 and contents/checksums are unchanged. Keep component suffixes stable; do not
 rename `shared` to another component or edit applied migration files.
+Sales migrations live in `004-sales/` and retain the ledger component `sales`.
+The folder rename preserves all existing migration filenames and checksums.
 When deploying by file copy, synchronize directory removals as well as additions:
 do not leave old unnumbered component folders such as `shared/` behind.
 
