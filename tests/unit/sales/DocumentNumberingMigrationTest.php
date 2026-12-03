@@ -15,7 +15,7 @@ final class DocumentNumberingMigrationTest extends TestCase
     {
         $db = $this->createMock(Connection::class);
         $runner = new MigrationRunner($db);
-        $directory = dirname(__DIR__, 3) . '/database/migrations/sales';
+        $directory = dirname(__DIR__, 3) . '/database/migrations/004-sales';
         $plan = $runner->plan($directory);
         $versions = array_column($plan, 'version');
         self::assertContains('007_oe_source_links.php', $versions);

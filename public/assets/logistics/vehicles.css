@@ -1,3 +1,32 @@
 /* Vehicles: allow long descriptions to wrap without splitting registrations. */
-#vehicles-panel td:nth-child(3) { min-width: 12rem; max-width: 24rem; white-space: normal; }
-#vehicles-panel td:nth-child(4) { text-align: right; }
+#vehicles-panel td:nth-child(3) {
+    min-width: 12rem;
+    max-width: 24rem;
+    white-space: normal;
+}
+
+#vehicles-panel td:nth-child(4) {
+    text-align: right;
+}
+
+/* Keep numeric validation on creation without displaying increment/decrement arrows. */
+#vehicle-code {
+    appearance: textfield;
+    -moz-appearance: textfield;
+}
+
+#vehicle-code::-webkit-inner-spin-button,
+#vehicle-code::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+#vehicle-form label[hidden] {
+    display: none;
+}
+
+#vehicle-form input::placeholder,
+#vehicle-form textarea::placeholder {
+    color: #526777;
+    opacity: 1;
+}
