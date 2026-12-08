@@ -31,21 +31,19 @@
             {else}
                 <div class="document-grid">
                     <label>Customer *
-                        <select name="customer_code" required>
-                            <option value="">Select a customer</option>
-                            {assign var=selectedCustomerFound value=false}
-                            {foreach $data.customers as $customer}
-                                {if $data.document.customer_code === $customer.CUSTOMER_CODE}{assign var=selectedCustomerFound value=true}{/if}
-                                <option value="{$customer.CUSTOMER_CODE}" {if $data.document.customer_code === $customer.CUSTOMER_CODE}selected{/if}>{$customer.CUSTOMER_NAME} — {$customer.CUSTOMER_CODE}</option>
-                            {/foreach}
-                            {if $data.document.customer_code !== '' && !$selectedCustomerFound}
-                                <option value="{$data.document.customer_code}" selected>{$data.document.customer_code} (not in available list)</option>
-                            {/if}
-                        </select>
+                        <input type="text" name="customer_code" maxlength="20" required
+                               list="document-customers" value="{$data.document.customer_code}" placeholder="CUST-001"
+                               aria-describedby="document-customer-help">
                     </label>
+                    <datalist id="document-customers">
+                        {foreach $data.customers as $customer}
+                            <option value="{$customer.CUSTOMER_CODE}">{$customer.CUSTOMER_NAME}</option>
+                        {/foreach}
+                    </datalist>
                     <input type="hidden" name="warehouse_id" value="W01">
                 </div>
-                {if !$data.customers}<p>No active customers are available in the list.</p>{/if}
+                {if !$data.customers}<p>No Customer suggestions are available. You can still enter a Customer code.</p>{/if}
+                <small id="document-customer-help">Type a Customer code or choose a suggestion. Suggestions show up to 100 active Customers; the code must belong to an active Customer in your company.</small>
             {/if}
             <div class="document-grid">
                 {if $data.kind === 'quote'}

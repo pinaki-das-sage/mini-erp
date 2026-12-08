@@ -24,10 +24,16 @@ final class DocumentPagesTest extends TestCase
     private function actor(bool $admin = true, int $company = 7): Actor { return new Actor('admin', 'admin', [], $company, $admin); }
     private function request(string $reference, array $data = []): array { return ['csrf_token' => 'csrf', 'action_reference' => $reference, ...$data]; }
 
-    private function connection(QuoteMemoryConnection|OrderMemoryConnection $memory): Connection
+    private function connection(QuoteMemoryConnection|OrderMemoryConnection $memory, ?array $customerSuggestions = null): Connection
     {
         $db = $this->createMock(Connection::class);
-        $db->method('query')->willReturnCallback(static function (string $sql, array $binds = []) use ($memory): array {
+        $db->method('query')->willReturnCallback(static function (string $sql, array $binds = []) use ($memory, $customerSuggestions): array {
+            if ($customerSuggestions !== null && str_contains($sql, 'SELECT CUSTOMER_CODE, CUSTOMER_NAME FROM ME_OE_CUSTOMERS') &&
+                str_contains($sql, 'FETCH FIRST 100 ROWS ONLY')) {
+                self::assertSame(['company_id' => 7], $binds);
+                self::assertStringContainsString("IS_ACTIVE = 'T'", $sql);
+                return $customerSuggestions;
+            }
             if (str_contains($sql, 'SELECT PRODUCT_ID, SKU FROM ME_INV_PRODUCTS')) {
                 TestCase::assertSame(['company_id' => 7], $binds);
                 return [['PRODUCT_ID' => '163', 'SKU' => 'Test SKU']];
@@ -59,16 +65,17 @@ final class DocumentPagesTest extends TestCase
         self::assertMatchesRegularExpression('/<select\b[^>]*name="lines\[0\]\[product_id\]"[^>]*required/s', $form['body']);
         self::assertStringContainsString('Test SKU — 163', $form['body']);
         self::assertStringNotContainsString('id="document-products"', $form['body']);
-        self::assertMatchesRegularExpression('/<select\b[^>]*name="customer_code"[^>]*required/s', $form['body']);
-        self::assertStringContainsString('Example Traders — CUST-001', $form['body']);
-        self::assertStringNotContainsString('id="document-customers"', $form['body']);
+        self::assertMatchesRegularExpression('/<input\b[^>]*name="customer_code"[^>]*required/s', $form['body']);
+        self::assertStringContainsString('<option value="CUST-001">Example Traders</option>', $form['body']);
+        self::assertStringContainsString('list="document-customers"', $form['body']);
+        self::assertStringContainsString('<datalist id="document-customers">', $form['body']);
         $response = $pages->handle('POST', $base . '/new', $this->actor(), $this->quoteInput(), []);
         self::assertSame(303, $response['status']);
         $number = basename($response['headers']['Location']);
         $path = $base . '/' . $number;
         $edit = $pages->handle('GET', $path . '/edit', $this->actor(), [], []);
         self::assertStringContainsString('<option value="163" selected>Test SKU — 163</option>', $edit['body']);
-        self::assertStringContainsString('<option value="CUST-001" selected>Example Traders — CUST-001</option>', $edit['body']);
+        self::assertStringContainsString('value="CUST-001" placeholder=', $edit['body']);
         $html = $pages->handle('GET', $path, $this->actor(), [], [])['body'];
         self::assertStringContainsString('&lt;Item&gt;', $html);
         self::assertStringContainsString('data-document-back', $html);
@@ -373,7 +380,23 @@ final class DocumentPagesTest extends TestCase
         self::assertStringContainsString('name="source_quote_number"', $html);
     }
 
-    public function testCustomerDropdownRetainsRejectedCodeOutsideAvailableList(): void
+    public function testQuoteAcceptsATypedCustomerCodeWhenNoSuggestionsAreReturned(): void
+    {
+        $memory = new QuoteMemoryConnection();
+        $db = $this->connection($memory, []);
+        $pages = new DocumentPages($db, new WebPath('/training'), 'csrf', 'quote', new QuoteService($db));
+        $form = $pages->handle('GET', '/modules/sales/quotes/new', $this->actor(), [], []);
+        self::assertStringContainsString('No Customer suggestions are available. You can still enter a Customer code.', $form['body']);
+        self::assertStringNotContainsString('<option value="CUST-001">', $form['body']);
+        $created = $pages->handle('POST', '/modules/sales/quotes/new', $this->actor(), $this->quoteInput(), []);
+        self::assertSame(303, $created['status']);
+        $quote = (new QuoteService($db))->get($this->actor(), basename($created['headers']['Location']));
+        self::assertSame('CUST-001', $quote['customer_code']);
+        $edit = $pages->handle('GET', '/modules/sales/quotes/' . $quote['quote_number'] . '/edit', $this->actor(), [], []);
+        self::assertStringContainsString('value="CUST-001" placeholder=', $edit['body']);
+    }
+
+    public function testCustomerInputRetainsRejectedCodeOutsideSuggestions(): void
     {
         $memory = new QuoteMemoryConnection();
         $db = $this->connection($memory);
@@ -382,8 +405,8 @@ final class DocumentPagesTest extends TestCase
         $input['customer_code'] = 'CUST-MISSING';
         $response = $pages->handle('POST', '/modules/sales/quotes/new', $this->actor(), $input, []);
         self::assertSame(400, $response['status']);
-        self::assertStringContainsString('<option value="CUST-MISSING" selected>CUST-MISSING (not in available list)</option>', $response['body']);
-        self::assertStringNotContainsString('<option value="CUST-001" selected>', $response['body']);
+        self::assertStringContainsString('value="CUST-MISSING" placeholder=', $response['body']);
+        self::assertStringContainsString('<option value="CUST-001">Example Traders</option>', $response['body']);
     }
 
     public function testProductDropdownRetainsRejectedSelectionOutsideAvailableList(): void
