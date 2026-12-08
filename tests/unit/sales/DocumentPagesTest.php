@@ -129,6 +129,10 @@ final class DocumentPagesTest extends TestCase
                 $this->memory->reservations[$orderId] = $lines;
             }
             public function release(TransactionContext $tx, Actor $actor, string $orderId): void { unset($this->memory->reservations[$orderId]); }
+            public function assertDeletable(TransactionContext $tx, Actor $actor, string $orderId): void
+            {
+                if (isset($this->memory->reservations[$orderId])) { throw new AppError('INVALID_STATE', 'Reservations are not released.', 409); }
+            }
         };
         $logistics = new class($memory) implements OrderLogistics {
             public function __construct(private OrderMemoryConnection $memory) {}
@@ -143,8 +147,10 @@ final class DocumentPagesTest extends TestCase
         $form = $pages->handle('GET', $base . '/new', $this->actor(), [], ['source_quote_number' => 'SQ-000000000000010']);
         self::assertSame(200, $form['status']);
         self::assertStringContainsString('value="SQ-000000000000010"', $form['body']);
-        self::assertMatchesRegularExpression('/<select\b[^>]*name="source_quote_number"[^>]*required/s', $form['body']);
-        self::assertStringContainsString('<option value="SQ-000000000000010" selected>', $form['body']);
+        self::assertMatchesRegularExpression('/<input\b[^>]*name="source_quote_number"[^>]*required/s', $form['body']);
+        self::assertStringContainsString('list="order-source-quotes"', $form['body']);
+        self::assertStringContainsString('<datalist id="order-source-quotes">', $form['body']);
+        self::assertStringContainsString('<option value="SQ-000000000000010">', $form['body']);
         self::assertStringNotContainsString('id="source-quotes"', $form['body']);
         self::assertStringNotContainsString('name="lines[', $form['body']);
         self::assertStringNotContainsString('customer_po_number', $form['body']);
@@ -192,7 +198,41 @@ final class DocumentPagesTest extends TestCase
         self::assertSame('Draft', $service->get($this->actor(), $number)['status']);
         self::assertSame(303, $pages->handle('POST', $path . '/delete', $this->actor(),
             $this->request('order-delete', ['expected_version' => '4']), [])['status']);
-        self::assertCount(1, $memory->documents);
+        self::assertCount(2, $memory->documents);
+        self::assertSame('Y', $memory->documents[11]['IS_DELETED']);
+    }
+
+    public function testOrderCanUseATypedQuoteOutsideTheFirstHundredSuggestions(): void
+    {
+        $memory = new OrderMemoryConnection();
+        $source = $memory->documents[10];
+        for ($id = 100; $id < 202; $id++) {
+            $memory->documents[$id] = [...$source, 'RECORD#' => $id,
+                'DOCUMENT_NUMBER' => 'SQ-' . str_pad((string) $id, 15, '0', STR_PAD_LEFT)];
+        }
+        $number = 'SQ-000000000000201';
+        foreach ([100, 101] as $id) {
+            $memory->lines[$id + 1000] = [...$memory->lines[$id], 'RECORD#' => $id + 1000, 'DOCUMENT_RECORD#' => 201];
+        }
+        $db = $this->connection($memory);
+        $orders = new OrderService($db, businessDate: static fn (): string => '2026-11-25');
+        $pages = new DocumentPages($db, new WebPath('/training'), 'csrf', 'order', orders: $orders);
+        $form = $pages->handle('GET', '/modules/sales/orders/new', $this->actor(), [], ['source_quote_number' => $number]);
+        self::assertSame(200, $form['status']);
+        self::assertStringContainsString('value="' . $number . '" placeholder=', $form['body']);
+        self::assertStringNotContainsString('<option value="' . $number . '">', $form['body']);
+        self::assertStringContainsString('You can type another Quote number', $form['body']);
+        $created = $pages->handle('POST', '/modules/sales/orders/new', $this->actor(),
+            $this->request('typed-quote-create', ['source_quote_number' => $number]), []);
+        self::assertSame(303, $created['status']);
+        $saved = $orders->get($this->actor(), basename($created['headers']['Location']));
+        self::assertSame($number, $saved['source_quote_number']);
+        self::assertCount(2, $saved['lines']);
+        $rejected = $pages->handle('POST', '/modules/sales/orders/new', $this->actor(),
+            $this->request('typed-quote-duplicate', ['source_quote_number' => $number]), []);
+        self::assertSame(409, $rejected['status']);
+        self::assertStringContainsString('Selected Quote is already used by another Order.', $rejected['body']);
+        self::assertStringContainsString('value="' . $number . '" placeholder=', $rejected['body']);
     }
 
     public function testListsFilterPaginationEmptyStatesAndEscaping(): void
@@ -312,7 +352,7 @@ final class DocumentPagesTest extends TestCase
         }
     }
 
-    public function testOrderDropdownListsOnlyEligibleSubmittedQuotesAndExplainsEmptyList(): void
+    public function testOrderSuggestionsListOnlyEligibleSubmittedQuotesAndAllowTypingWhenEmpty(): void
     {
         $memory = new OrderMemoryConnection();
         $memory->documents[20] = [...$memory->documents[10], 'RECORD#' => 20,
@@ -329,7 +369,8 @@ final class DocumentPagesTest extends TestCase
         }
         $memory->documents = [];
         $html = $pages->handle('GET', '/modules/sales/orders/new', $this->actor(), [], [])['body'];
-        self::assertStringContainsString('No eligible Submitted Quotes are available.', $html);
+        self::assertStringContainsString('No Quote suggestions are available. You can still enter a Submitted Quote number.', $html);
+        self::assertStringContainsString('name="source_quote_number"', $html);
     }
 
     public function testCustomerDropdownRetainsRejectedCodeOutsideAvailableList(): void

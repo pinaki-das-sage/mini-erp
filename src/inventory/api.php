@@ -163,8 +163,8 @@ return static function (Api $api, Connection $connection): void {
             $service = new ReservationService($connection);
             $result = $transactions->run(static function (TransactionContext $tx) use ($actor, $service, $reservationId, $orderId, $lineId): array {
                 $source = ['company_id' => $actor->companyId, 'order_id' => $orderId];
-                $orders = $tx->query('SELECT DOCUMENT_TYPE, STATUS FROM ME_OE_DOCUMENTS
-                    WHERE CNY# = :company_id AND RECORD# = :order_id FOR UPDATE', $source);
+                $orders = $tx->query("SELECT DOCUMENT_TYPE, STATUS FROM ME_OE_DOCUMENTS
+                    WHERE CNY# = :company_id AND RECORD# = :order_id AND IS_DELETED = 'N' FOR UPDATE", $source);
                 if ($orders === []) {
                     throw new AppError('NOT_FOUND', 'Sales order not found for this company.', 404);
                 }
@@ -215,8 +215,8 @@ return static function (Api $api, Connection $connection): void {
             $result = $transactions->run(static function (TransactionContext $tx) use ($actor, $reservations, $orderId, $lineId, $scenario, $requestedQuantity): array {
                 $source = ['company_id' => $actor->companyId, 'order_id' => $orderId];
                 $orders = $tx->query(
-                    'SELECT DOCUMENT_TYPE, STATUS FROM ME_OE_DOCUMENTS
-                     WHERE CNY# = :company_id AND RECORD# = :order_id FOR UPDATE', $source,
+                    "SELECT DOCUMENT_TYPE, STATUS FROM ME_OE_DOCUMENTS
+                     WHERE CNY# = :company_id AND RECORD# = :order_id AND IS_DELETED = 'N' FOR UPDATE", $source,
                 );
                 if ($orders === []) {
                     throw new AppError('NOT_FOUND', 'Sales order not found for this company.', 404);

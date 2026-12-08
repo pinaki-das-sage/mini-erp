@@ -104,7 +104,7 @@ final class InvoiceMemoryConnection implements Connection
             $rows = [];
             foreach ($this->documents as $document) {
                 if ($document['CNY#'] !== $company || $document['DOCUMENT_TYPE'] !== 'SALES_ORDER'
-                    || $document['STATUS'] !== 'SUBMITTED') { continue; }
+                    || $document['STATUS'] !== 'SUBMITTED' || ($document['IS_DELETED'] ?? 'N') !== 'N') { continue; }
                 $claimed = array_filter($this->links, static fn (array $link): bool =>
                     $link['CNY#'] === $company && (string) $link['SOURCE_DOCUMENT_RECORD#'] === (string) $document['RECORD#']);
                 if ($claimed !== []) { continue; }
@@ -160,7 +160,8 @@ final class InvoiceMemoryConnection implements Connection
         if (str_contains($sql, 'FROM ME_OE_DOCUMENTS D WHERE')) {
             self::requireLock($sql);
             $rows = array_values(array_filter($this->documents, static fn ($r) => $r['CNY#'] === $company
-                && $r['DOCUMENT_NUMBER'] === $p['document_number'] && $r['DOCUMENT_TYPE'] === $p['document_type']));
+                && $r['DOCUMENT_NUMBER'] === $p['document_number'] && $r['DOCUMENT_TYPE'] === $p['document_type']
+                && (!str_contains($sql, "IS_DELETED = 'N'") || ($r['IS_DELETED'] ?? 'N') === 'N')));
             if (str_contains($sql, 'FOR UPDATE')) {
                 foreach ($rows as $row) {
                     if ($this->beforeDocumentLock !== null) {

@@ -1427,7 +1427,8 @@ paths:
     post:
       tags:
         - Sales - Sales Orders
-      summary: Delete an eligible Draft Order
+      summary: Soft-delete an eligible Draft Order
+      x-integration-status: Retains Order lines, Quote source links and released reservation history. Deleted Orders are excluded from normal lists and reads. Active or consumed reservations block deletion.
       operationId: deleteOrder
       requestBody:
         required: true
@@ -5846,7 +5847,7 @@ components:
         - AMOUNT_CUSTOMER_OWES_US >= 0
     DatabaseSalesDocumentRow:
       type: object
-      description: Database row after migrations 001-008. Storage documentation only; this schema does not add
+      description: Database row including migration 015 soft deletion. Storage documentation only; this schema does not add
         fields to API requests or responses.
       x-database-table: ME_OE_DOCUMENTS
       x-database-columns:
@@ -5909,7 +5910,15 @@ components:
           type: TIMESTAMP WITH TIME ZONE
           nullable: false
           default: CURRENT_TIMESTAMP
+        IS_DELETED:
+          type: CHAR(1)
+          nullable: false
+          default: N
+        DELETED_AT:
+          type: TIMESTAMP WITH TIME ZONE
+          nullable: true
       x-database-constraints:
+        - ME_OE_DOC_DELETED_CK permits deletion only for Draft Sales Orders, retaining their rows and lines.
         - CONSTRAINT ME_OE_DOC_PK PRIMARY KEY (CNY#, RECORD#)
         - CONSTRAINT ME_OE_DOC_COMPANY_FK FOREIGN KEY (CNY#) REFERENCES ME_COMPANY (ID)
         - CONSTRAINT ME_OE_DOC_CUSTOMER_FK FOREIGN KEY (CNY#, CUSTOMER_RECORD#) REFERENCES ME_OE_CUSTOMERS
@@ -5921,6 +5930,15 @@ components:
           IN ('DRAFT', 'SUBMITTED')) OR (DOCUMENT_TYPE = 'SALES_ORDER' AND STATUS IN ('DRAFT', 'SUBMITTED',
           'IN_PROGRESS', 'CLOSED')) )
       properties:
+        IS_DELETED:
+          type: string
+          enum: [N, Y]
+          default: N
+          x-oracle-type: CHAR(1)
+        DELETED_AT:
+          type: [string, 'null']
+          format: date-time
+          x-oracle-type: TIMESTAMP WITH TIME ZONE
         RECORD#:
           type: integer
           minimum: 1
@@ -6028,6 +6046,8 @@ components:
           x-oracle-type: TIMESTAMP WITH TIME ZONE
           x-database-default: CURRENT_TIMESTAMP
       required:
+        - IS_DELETED
+        - DELETED_AT
         - RECORD#
         - CNY#
         - DOCUMENT_TYPE
@@ -8049,7 +8069,7 @@ components:
           schema:
             $ref: '#/components/schemas/OrderListResponse'
     OrderDeleted:
-      description: Draft deleted; number never reused.
+      description: Draft Order soft-deleted; records and Quote link retained for history. Number never reused.
       content:
         application/json:
           schema:

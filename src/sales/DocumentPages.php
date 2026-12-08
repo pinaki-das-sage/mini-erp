@@ -211,7 +211,9 @@ final readonly class DocumentPages
                 : 'Submit this Order? Available stock will be checked and reserved. You can then create its Invoice from the Order page.',
             'move-to-draft' => $this->kind === 'quote' ? 'Return this Quote to Draft for editing?'
                 : 'Return this Order to Draft? This requires no assigned Trip. Any linked Invoice must still be Draft. Reserved stock will be released and any Draft Invoice removed.',
-            'delete' => 'Permanently delete this Draft and its item lines?',
+            'delete' => $this->kind === 'order'
+                ? 'Delete this Draft Order from normal use? Its records and history will be retained, and its Quote remains linked.'
+                : 'Permanently delete this Draft and its item lines?',
         ];
         return $this->page('confirm', $label . ' ' . ucfirst($this->kind), $actor, [
             'document' => $document, 'number' => $number, 'viewUrl' => $this->url($number),

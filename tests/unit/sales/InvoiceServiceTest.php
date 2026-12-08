@@ -26,6 +26,7 @@ final class InvoiceServiceTest extends TestCase
                 }
                 self::assertStringContainsString("D.DOCUMENT_TYPE = 'SALES_ORDER'", $sql);
                 self::assertStringContainsString("D.STATUS = 'SUBMITTED'", $sql);
+                self::assertStringContainsString("D.IS_DELETED = 'N'", $sql);
                 self::assertStringContainsString('S.CNY# = D.CNY#', $sql);
                 self::assertStringContainsString('S.SOURCE_DOCUMENT_RECORD# = D.RECORD#', $sql);
                 self::assertStringContainsString('NOT EXISTS', $sql);

@@ -17,9 +17,10 @@ final class InvoiceStore
         $rows = $tx->query("SELECT D.*, TO_CHAR(D.DOCUMENT_DATE, 'YYYY-MM-DD') AS SAVED_DATE,
             TO_CHAR(D.DUE_DATE, 'YYYY-MM-DD') AS SAVED_DUE_DATE
             FROM ME_OE_DOCUMENTS D WHERE D.CNY# = :company_id
-            AND D.DOCUMENT_NUMBER = :document_number AND D.DOCUMENT_TYPE = :document_type" . ($lock ? ' FOR UPDATE' : ''),
+            AND D.DOCUMENT_NUMBER = :document_number AND D.DOCUMENT_TYPE = :document_type
+            AND D.IS_DELETED = 'N'" . ($lock ? ' FOR UPDATE' : ''),
             ['company_id' => $actor->companyId, 'document_number' => $number, 'document_type' => $type]);
-        if ($rows === []) {
+        if ($rows === [] || ($rows[0]['IS_DELETED'] ?? 'N') !== 'N') {
             throw new AppError('NOT_FOUND', 'Document not found.', 404);
         }
         return $rows[0];

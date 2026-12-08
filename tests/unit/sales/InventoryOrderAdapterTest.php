@@ -194,6 +194,77 @@ final class InventoryOrderAdapterTest extends TestCase
         self::assertSame($detail, $provider->getReservationById($this->actor(), $tx, $detail['reservation_id']));
     }
 
+    public function testReturnedDraftCanBeDeletedWithoutRemovingReservationOrSalesHistory(): void
+    {
+        $db = new ReservationMemoryConnection(); $service = $this->service($db, true, 0, true);
+        $order = $this->create($service); $number = $order['order_number'];
+        $service->action($this->actor(), $number, 'submit', ['expected_version' => 1]);
+        $service->action($this->actor(), $number, 'return_to_draft', ['expected_version' => 2]);
+        $reservations = $db->reservations; $lines = $db->sales->lines; $links = $db->sales->links; $balances = $db->balances;
+        $input = ['expected_version' => 3, 'action_reference' => 'delete-released-order'];
+        $deleted = $service->action($this->actor(), $number, 'delete', $input);
+        self::assertTrue($deleted['deleted']);
+        self::assertSame('Y', $db->sales->documents[11]['IS_DELETED']);
+        self::assertSame('DRAFT', $db->sales->documents[11]['STATUS']);
+        self::assertSame(4, $db->sales->documents[11]['VERSION']);
+        self::assertSame($reservations, $db->reservations);
+        self::assertSame($lines, $db->sales->lines);
+        self::assertSame($links, $db->sales->links);
+        self::assertSame($balances, $db->balances);
+        self::assertSame([], $service->list($this->actor())['items']);
+        self::assertSame([], $service->eligibleQuotes($this->actor())['items']);
+        $this->reject(fn () => $service->get($this->actor(), $number), 'NOT_FOUND');
+        $this->reject(fn () => $service->update($this->actor(), $number, ['expected_version' => 4, 'notes' => 'hidden']), 'NOT_FOUND');
+        foreach (['submit', 'return_to_draft', 'delete'] as $action) {
+            $this->reject(fn () => $service->action($this->actor(), $number, $action, ['expected_version' => 4]), 'NOT_FOUND');
+        }
+        $this->reject(fn () => $this->create($service), 'INVALID_STATE'); // Quote remains claimed.
+        self::assertSame($deleted, $service->action($this->actor(), $number, 'delete', $input));
+        $history = (new \MiniErp\shared\database\TransactionManager($db))->run(fn (TransactionContext $tx): array =>
+            (new ReservationService($db))->getReservationById($this->actor(), $tx, $reservations[0]['RESERVATION_ID']));
+        self::assertSame('RELEASED', $history['status']);
+        self::assertSame(11, $history['sales_order_id']);
+    }
+
+    public function testSoftDeletionRejectsUnreleasedReservationsAndRollsBackAuditFailures(): void
+    {
+        foreach (['ACTIVE', 'DISPATCHED', 'UNKNOWN'] as $status) {
+            $db = new ReservationMemoryConnection(); $service = $this->service($db, true, 0, true);
+            $order = $this->create($service); $number = $order['order_number'];
+            $service->action($this->actor(), $number, 'submit', ['expected_version' => 1]);
+            // An inconsistent Draft must fail closed rather than hide live/consumed stock.
+            $db->sales->documents[11]['STATUS'] = 'DRAFT';
+            $db->reservations[0]['RESERVATION_STATUS'] = $status;
+            $before = [$db->sales->documents, $db->sales->lines, $db->reservations, $db->balances];
+            $this->reject(fn () => $service->action($this->actor(), $number, 'delete', ['expected_version' => 2]), 'INVALID_STATE');
+            self::assertSame($before, [$db->sales->documents, $db->sales->lines, $db->reservations, $db->balances]);
+        }
+        $db = new ReservationMemoryConnection(); $service = $this->service($db, true, 0, true);
+        $order = $this->create($service); $number = $order['order_number'];
+        $service->action($this->actor(), $number, 'submit', ['expected_version' => 1]);
+        $service->action($this->actor(), $number, 'return_to_draft', ['expected_version' => 2]);
+        $before = [$db->sales->documents, $db->sales->lines, $db->sales->links, $db->reservations, $db->balances, $db->sales->actions];
+        $db->sales->failAudit = true;
+        try {
+            $service->action($this->actor(), $number, 'delete', ['expected_version' => 3, 'action_reference' => 'delete-audit-fails']);
+            self::fail('Expected audit failure.');
+        } catch (DatabaseError) {
+            self::assertSame($before, [$db->sales->documents, $db->sales->lines, $db->sales->links, $db->reservations, $db->balances, $db->sales->actions]);
+        }
+    }
+
+    public function testDeletionGuardFailsClosedWhenInventoryReadIsDeniedOrUnavailable(): void
+    {
+        $db = new ReservationMemoryConnection(); $service = $this->service($db, true, 0, true);
+        $order = $this->create($service); $number = $order['order_number'];
+        $db->sales->grants = ['sales.orders:delete'];
+        $this->reject(fn () => $service->action($this->actor(false), $number, 'delete', ['expected_version' => 1]), 'FORBIDDEN');
+        $db->unavailable = true;
+        $this->reject(fn () => $service->action($this->actor(), $number, 'delete', ['expected_version' => 1]), 'INVENTORY_UNAVAILABLE');
+        self::assertSame('Draft', $service->get($this->actor(), $number)['status']);
+        self::assertArrayNotHasKey('IS_DELETED', $db->sales->documents[11]);
+    }
+
     public function testSalesAuditFailureRollsBackInventoryProviderWrites(): void
     {
         $db = new ReservationMemoryConnection(); $service = $this->service($db); $order = $this->create($service);
@@ -209,6 +280,7 @@ final class InventoryOrderAdapterTest extends TestCase
 /** Executes real provider SQL against a transactional double; not Oracle/concurrency evidence. */
 final class ReservationMemoryConnection implements Connection
 {
+    public bool $unavailable = false;
     public OrderMemoryConnection $sales;
     public array $products = [], $balances = [], $reservations = [], $balanceLockOrder = [];
     public bool $salesLinesLockedBeforeInventory = true;
@@ -234,6 +306,7 @@ final class ReservationMemoryConnection implements Connection
             ++$this->tripLookupCount === $this->failTripLookupAt) { throw new DatabaseError(942); }
         if (str_contains($sql, 'ME_INV_RESERVATION_SEQ.NEXTVAL')) { return [['RESERVATION_ID' => ++$this->sequence]]; }
         if (str_contains($sql, 'FROM ME_INV_')) {
+            if ($this->unavailable) { throw new DatabaseError(942); }
             if (!isset($p['company_id']) || !str_contains($sql, 'COMPANY_ID = :company_id')) { throw new \LogicException('Unscoped Inventory query'); }
             if (str_contains($sql, 'FROM ME_INV_PRODUCTS')) {
                 $ids = isset($p['product_id']) ? [$p['product_id']] : array_values(array_diff_key($p, ['company_id' => true]));
@@ -261,6 +334,14 @@ final class ReservationMemoryConnection implements Connection
     }
     public function execute(string $sql, array $p = []): int
     {
+        // Model the real Inventory foreign keys, including RELEASED reservation history.
+        if (str_starts_with($sql, 'DELETE FROM ME_OE_DOCUMENT_LINES') || str_starts_with($sql, 'DELETE FROM ME_OE_DOCUMENTS')) {
+            foreach ($this->reservations as $reservation) {
+                if ($reservation['COMPANY_ID'] === $p['company_id'] && $reservation['SALES_ORDER_ID'] == $p['id']) {
+                    throw new DatabaseError(2292);
+                }
+            }
+        }
         if (!str_contains($sql, 'ME_INV_')) { return $this->sales->execute($sql, $p); }
         if ($this->snapshot === null || ($p['company_id'] ?? null) !== 7 || !$this->salesLocked) { throw new \LogicException('Inventory writes require shared transaction/company/Sales locks'); }
         if (str_starts_with($sql, 'INSERT INTO ME_INV_RESERVATION')) {

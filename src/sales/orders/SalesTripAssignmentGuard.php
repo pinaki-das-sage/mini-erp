@@ -51,8 +51,8 @@ final class SalesTripAssignmentGuard implements OrderLogistics
     private function lockedLines(TransactionContext $tx, Actor $actor, string $orderId): array
     {
         if (!preg_match('/\A[1-9][0-9]{0,14}\z/D', $orderId)) { throw new AppError('VALIDATION_ERROR', 'Provide a saved numeric Order record ID.'); }
-        $orders = $tx->query('SELECT RECORD# FROM ME_OE_DOCUMENTS WHERE CNY# = :company_id
-            AND RECORD# = :id AND DOCUMENT_TYPE = :document_type FOR UPDATE',
+        $orders = $tx->query("SELECT RECORD# FROM ME_OE_DOCUMENTS WHERE CNY# = :company_id
+            AND RECORD# = :id AND DOCUMENT_TYPE = :document_type AND IS_DELETED = 'N' FOR UPDATE",
             ['company_id' => $actor->companyId, 'id' => $orderId, 'document_type' => 'SALES_ORDER']);
         if ($orders === []) { throw new AppError('NOT_FOUND', 'Order not found.', 404); }
         $lines = $tx->query("SELECT RECORD#, TRIP_ID, LOGISTICS_TRIP_LINE_ID, TRIP_STATUS,

@@ -43,6 +43,19 @@ final class InvoiceWorkflowTest extends TestCase
         }
     }
 
+    public function testDeletedOrdersCannotBeSelectedOrUsedToCreateInvoices(): void
+    {
+        $db = new InvoiceMemoryConnection();
+        $input = $this->source($db);
+        $db->documents[100]['IS_DELETED'] = 'Y';
+        $db->documents[100]['STATUS'] = 'DRAFT';
+        $service = $this->service($db);
+        self::assertSame([], $service->eligibleOrders($this->actor())['items']);
+        $this->reject(fn () => $service->create($this->actor(), $input), 'NOT_FOUND', 404);
+        self::assertCount(1, $db->documents);
+        self::assertSame([], $db->links);
+    }
+
     public function testNumberAloneCopiesCompleteOrderAndDoesNotCreateDebt(): void
     {
         $db = new InvoiceMemoryConnection();

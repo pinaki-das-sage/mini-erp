@@ -55,6 +55,7 @@ class TripRepository
         $where = [
             "D.CNY# = :company_id",
             "D.DOCUMENT_TYPE = 'SALES_ORDER'",
+            "D.IS_DELETED = 'N'",
             "D.STATUS = 'SUBMITTED'",
             "EXISTS (SELECT 1 FROM ME_OE_DOCUMENT_LINES L
                     WHERE L.CNY# = D.CNY# AND L.DOCUMENT_RECORD# = D.RECORD#)",
@@ -453,8 +454,8 @@ class TripRepository
     public function findOrderNumber(TransactionContext $tx, int $companyId, int $orderId): string
     {
         $rows = $tx->query(
-            'SELECT DOCUMENT_NUMBER FROM ME_OE_DOCUMENTS
-             WHERE CNY# = :companyId AND RECORD# = :orderId AND DOCUMENT_TYPE = :documentType',
+            "SELECT DOCUMENT_NUMBER FROM ME_OE_DOCUMENTS
+             WHERE CNY# = :companyId AND RECORD# = :orderId AND DOCUMENT_TYPE = :documentType AND IS_DELETED = 'N'",
             ['companyId' => $companyId, 'orderId' => $orderId, 'documentType' => 'SALES_ORDER']
         );
 

@@ -381,6 +381,20 @@ final class SalesFulfillmentTest extends TestCase
         self::assertSame(4, $db->inventory->balances[163]['RESERVED']);
     }
 
+    public function testDeletedOrdersRejectLogisticsPreflightAndNewEvents(): void
+    {
+        $setup = $this->setupOrder(false); [$db, , , $orders, $service, $order] = $setup;
+        $orders->action($this->actor(), $order['order_number'], 'return_to_draft', ['expected_version' => 2]);
+        $orders->action($this->actor(), $order['order_number'], 'delete', ['expected_version' => 3]);
+        $actions = $db->inventory->sales->actions;
+        $this->reject(fn () => (new TransactionManager($db))->run(fn (TransactionContext $tx): array =>
+            $service->lockOrderForEvent($tx, $this->actor(), $order['order_number'], 'assignment')), 'NOT_FOUND');
+        $this->reject(fn () => (new TransactionManager($db))->run(fn (TransactionContext $tx): array =>
+            $service->recordTripAssignment($tx, $this->actor(), $order['order_number'], $this->input($order, 4, 'assign-deleted-order'))), 'NOT_FOUND');
+        self::assertSame($actions, $db->inventory->sales->actions);
+        self::assertSame(['RELEASED', 'RELEASED'], array_column($db->inventory->reservations, 'RESERVATION_STATUS'));
+    }
+
     public function testThreeLinesMustTravelTogetherAndCloseInOneTrip(): void
     {
         $setup = $this->setupOrder(true, 3); [$db, , , $orders, , $order] = $setup;

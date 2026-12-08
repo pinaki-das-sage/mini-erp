@@ -128,6 +128,39 @@ final class SalesPagesTest extends TestCase
         }
     }
 
+    public function testInvoiceAllowsTypedOrdersBeyondSuggestionsAndRetainsRejectedInput(): void
+    {
+        $memory = new InvoiceMemoryConnection();
+        for ($id = 100; $id <= 201; $id++) {
+            $memory->documents[$id] = $memory->document($id, 'SO-' . str_pad((string) $id, 15, '0', STR_PAD_LEFT), 'SALES_ORDER', 'SUBMITTED');
+        }
+        $number = 'SO-000000000000201';
+        $memory->lines[3001] = $memory->line(3001, 201, 1, 163, 'Typed Order item', '3', '2.50');
+        $db = $this->invoiceConnection($memory);
+        $pages = new InvoicePages($db, new WebPath('/training'), 'csrf', static fn (): string => '2026-11-25');
+        $base = '/modules/sales/invoices';
+        $html = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
+        self::assertStringNotContainsString('<option value="' . $number . '"', $html);
+        self::assertStringContainsString('You can type another Order number', $html);
+        $created = $pages->handle('POST', $base . '/new', $this->actor(), [
+            'csrf_token' => 'csrf', 'action_reference' => 'typed-order-create', 'source_order_number' => $number,
+        ], []);
+        self::assertSame(303, $created['status']);
+        $invoice = (new InvoiceService($db))->get($this->actor(), basename($created['headers']['Location']));
+        self::assertSame($number, $invoice['source_order_number']);
+        self::assertSame('7.50', $invoice['document_total']);
+        $rejected = $pages->handle('POST', $base . '/new', $this->actor(), [
+            'csrf_token' => 'csrf', 'action_reference' => 'typed-order-duplicate', 'source_order_number' => $number,
+        ], []);
+        self::assertSame(409, $rejected['status']);
+        self::assertStringContainsString('value="' . $number . '" placeholder=', $rejected['body']);
+
+        $memory->documents = [];
+        $html = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
+        self::assertStringContainsString('No Order suggestions are available. You can still enter a Submitted Order number.', $html);
+        self::assertStringContainsString('name="source_order_number"', $html);
+    }
+
     public function testInvoiceCreatesFromOrderAndEditsOnlyHeader(): void
     {
         $memory = new InvoiceMemoryConnection();
@@ -137,9 +170,10 @@ final class SalesPagesTest extends TestCase
         $base = '/modules/sales/invoices';
         $html = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
         self::assertStringContainsString('name="source_order_number"', $html);
-        self::assertMatchesRegularExpression('/<select\b[^>]*name="source_order_number"[^>]*required/s', $html);
+        self::assertMatchesRegularExpression('/<input\b[^>]*name="source_order_number"[^>]*required/s', $html);
         self::assertStringContainsString('<option value="SO-1"', $html);
-        self::assertStringNotContainsString('id="invoice-order-options"', $html);
+        self::assertStringContainsString('list="invoice-order-options"', $html);
+        self::assertStringContainsString('<datalist id="invoice-order-options">', $html);
         self::assertStringNotContainsString('name="customer_code"', $html);
         $response = $pages->handle('POST', $base . '/new', $this->actor(), [
             'csrf_token' => 'csrf', 'action_reference' => 'invoice-create', 'source_order_number' => 'SO-1',
@@ -148,7 +182,7 @@ final class SalesPagesTest extends TestCase
         $number = basename($response['headers']['Location']);
         $newForm = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
         self::assertStringNotContainsString('<option value="SO-1"', $newForm);
-        self::assertStringContainsString('No eligible Submitted Orders are available.', $newForm);
+        self::assertStringContainsString('No Order suggestions are available. You can still enter a Submitted Order number.', $newForm);
         $html = $pages->handle('GET', $base . '/' . $number . '/edit', $this->actor(), [], [])['body'];
         self::assertStringContainsString('&lt;Product&gt;', $html);
         self::assertStringContainsString('name="expected_version" value="1"', $html);
@@ -196,7 +230,7 @@ final class SalesPagesTest extends TestCase
         $retry = $pages->handle('POST', '/modules/sales/invoices/new', $this->actor(),
             ['csrf_token' => 'csrf', 'action_reference' => 'invalid reference', 'source_order_number' => 'SO-1'], []);
         self::assertSame(400, $retry['status']);
-        self::assertStringContainsString('<option value="SO-1" selected>', $retry['body']);
+        self::assertStringContainsString('value="SO-1" placeholder=', $retry['body']);
     }
 
     public function testInvoicePaymentLinksRespectStatusPermissionsAndOutstandingBalance(): void

@@ -8,17 +8,20 @@
         <div class="panel">
             <h2>{if $data.isNew}New{else}Edit Draft{/if} {$data.documentLabel}</h2>
             {if $data.kind === 'order' && $data.isNew}
-                <p>Select a Submitted Quote. Its Customer, warehouse, shipping address, payment terms and all item lines will be copied.</p>
+                <p>Enter a Submitted Quote number or select a suggestion. Its Customer, warehouse, shipping address, payment terms and all item lines will be copied.</p>
                 <label>Source Quote number *
-                    <select name="source_quote_number" required>
-                        <option value="">Select a Submitted Quote</option>
-                        {foreach $data.sources as $source}
-                            <option value="{$source.quote_number}" {if $data.document.source_quote_number === $source.quote_number}selected{/if}>{$source.quote_number} — {$source.customer_code} — {$source.document_total}</option>
-                        {/foreach}
-                    </select>
+                    <input type="text" name="source_quote_number" maxlength="20" required
+                           pattern="[A-Za-z0-9_-]{ldelim}1,20{rdelim}" list="order-source-quotes"
+                           value="{$data.document.source_quote_number}" placeholder="SQ-000000000000001"
+                           aria-describedby="order-source-quote-help">
                 </label>
-                {if !$data.sources}<p>No eligible Submitted Quotes are available.</p>{/if}
-                <small>Shows up to 100 Submitted Quotes that are not already linked to an Order.</small>
+                <datalist id="order-source-quotes">
+                    {foreach $data.sources as $source}
+                        <option value="{$source.quote_number}">{$source.customer_code} - {$source.document_total}</option>
+                    {/foreach}
+                </datalist>
+                {if !$data.sources}<p>No Quote suggestions are available. You can still enter a Submitted Quote number.</p>{/if}
+                <small id="order-source-quote-help">Suggestions show up to 100 unused Submitted Quotes. You can type another Quote number; it must also be Submitted and not already linked to an Order.</small>
             {elseif $data.kind === 'order'}
                 <dl class="document-summary">
                     <div><dt>Source Quote</dt><dd>{$data.document.source_quote_number}</dd></div><div><dt>Customer</dt><dd>{$data.document.customer_code}</dd></div>

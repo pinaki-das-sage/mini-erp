@@ -45,6 +45,9 @@ Order listing filters to same-company Quote-backed Orders before pagination. Leg
 records missing a valid Quote source do not break the page or consume its slots. They are left untouched;
 direct detail/actions still reject missing or wrong-type sources. Do not guess links or delete old records
 to work around the error; any historical data correction requires verified source evidence.
+Order deletion now retains the header, lines and Quote link for Inventory/Logistics history and hides
+the Order from operational reads. See [Draft Order soft deletion](sales-order-soft-deletion.md) for
+migration 015, reservation guards, replay behavior and the retained one-Order-per-Quote rule.
 Create requires `sales.orders:create` and `sales.quotes:read`. Eligible lookup uses those same permissions.
 Reads require `sales.orders:read`; edits require Update, deletion Delete, and lifecycle actions use the named
 `submit` / `return_to_draft` grants. Submit also requires current Quote Read, including on retries.

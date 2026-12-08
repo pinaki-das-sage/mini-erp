@@ -110,14 +110,17 @@ test('Quote contract matches optional retry keys, workflow grants and joined Cus
 
 test('login and component schemas use valid JSON Schema types', () => {
   const types = new Set(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
-  function visit(node) {
+  function visit(node, schemaMap = false) {
     if (!node || typeof node !== 'object') return;
-    if (node.type) for (const type of [].concat(node.type)) assert(types.has(type), `Invalid schema type: ${type}`);
-    for (const [key, value] of Object.entries(node)) if (!key.startsWith('x-')) visit(value);
+    // A property can itself be named "type" (for example Inventory StockMovement).
+    if (!schemaMap && node.type) for (const type of [].concat(node.type)) assert(types.has(type), `Invalid schema type: ${type}`);
+    for (const [key, value] of Object.entries(node)) if (!key.startsWith('x-')) {
+      visit(value, ['properties', 'patternProperties', '$defs', 'definitions'].includes(key));
+    }
   }
   const login = operation('/auth/login').requestBody.content['application/json'].schema;
   visit(login);
-  visit(schemas);
+  visit(schemas, true);
   assert.equal(login.properties.username.type, 'string');
   assert.equal(login.properties.password.type, 'string');
 });
@@ -324,4 +327,16 @@ test('lifecycle endpoints retain success and reservation error responses', () =>
   assert(submit.responses['409']);
   assert(submit.responses['503']);
   assert.match(operation('/sales/orders/{order_number}/delete').summary, /Draft/);
+});
+
+test('Order soft deletion preserves its API contract and documents retained history', () => {
+  const deletion = operation('/sales/orders/{order_number}/delete');
+  assert.match(deletion.summary, /Soft-delete/);
+  assert.match(deletion['x-integration-status'], /released reservation history/);
+  assert.match(spec.components.responses.OrderDeleted.description, /Quote link retained/);
+  const body = deletion.requestBody.content['application/json'].schema;
+  assert.deepEqual(body.required, ['expected_version']);
+  assert.equal(body.properties.IS_DELETED, undefined);
+  assert.equal(schemas.DatabaseSalesDocumentRow['x-database-columns'].IS_DELETED.default, 'N');
+  assert(schemas.DatabaseSalesDocumentRow.properties.DELETED_AT.type.includes('null'));
 });
