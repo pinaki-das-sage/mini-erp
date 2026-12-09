@@ -20,7 +20,24 @@
                        name="{$field.name}"
                        maxlength="{$field.maxLength}"
                        value="{$data.customer[$field.name]}"
+                       {if $field.name === 'customer_name'}
+                       pattern="[\s\S]*\p{ldelim}L{rdelim}[\s\S]*"
+                       title="Include at least one letter; names such as 3M are allowed."
+                       {elseif $field.name === 'contact_name'}
+                       pattern="(?:[\p{ldelim}L{rdelim}\p{ldelim}M{rdelim} '\u2019\-]*\p{ldelim}L{rdelim}[\p{ldelim}L{rdelim}\p{ldelim}M{rdelim} '\u2019\-]*)?"
+                       title="Use letters, spaces, hyphens and apostrophes only."
+                       {elseif $field.name === 'phone_number'}
+                       inputmode="numeric" minlength="10" pattern="[0-9]{ldelim}10{rdelim}"
+                       title="Enter exactly 10 digits (0-9), without spaces or punctuation."
+                       {/if}
                        {if $field.required}required{/if}>
+                {if $field.name === 'customer_name'}
+                    <small>Include at least one letter. Mixed names such as 3M are allowed.</small>
+                {elseif $field.name === 'contact_name'}
+                    <small>Optional. Letters, spaces, hyphens and apostrophes only.</small>
+                {elseif $field.name === 'phone_number'}
+                    <small>Exactly 10 digits, without spaces or punctuation.</small>
+                {/if}
             </label>
         {/foreach}
 

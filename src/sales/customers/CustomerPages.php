@@ -21,7 +21,7 @@ final readonly class CustomerPages
         ['customer_name', 'Customer name', 'text', 100, true],
         ['contact_name', 'Contact name', 'text', 100, false],
         ['email_address', 'Email address', 'email', 254, true],
-        ['phone_number', 'Phone number', 'tel', 25, true],
+        ['phone_number', 'Phone number', 'tel', 10, true],
         ['billing_address_line_1', 'Billing address line 1', 'text', 150, true],
         ['billing_address_line_2', 'Billing address line 2', 'text', 150, false],
         ['city', 'City', 'text', 80, true],

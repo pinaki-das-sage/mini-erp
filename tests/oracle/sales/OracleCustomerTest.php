@@ -31,7 +31,7 @@ final class OracleCustomerTest extends TestCase
         $actor = new Actor($admins[0]['ID'], $admins[0]['USERNAME'], [], (int) $admins[0]['COMPANY_ID'], true);
         $prefix = 'ct-' . bin2hex(random_bytes(6));
         $input = ['action_reference' => $prefix . '-create', 'customer_name' => $prefix,
-            'email_address' => $prefix . '@example.com', 'phone_number' => '+91 98765 43210',
+            'email_address' => $prefix . '@example.com', 'phone_number' => '9876543210',
             'billing_address_line_1' => 'Test address', 'city' => 'Test city', 'country' => 'India', 'postal_code' => '001234'];
         $service = new CustomerService($db);
         $observer = OciConnection::connect($config);

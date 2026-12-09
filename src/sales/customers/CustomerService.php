@@ -21,7 +21,7 @@ final readonly class CustomerService
         'customer_name' => ['Customer Name', 100, true],
         'contact_name' => ['Contact Name', 100, false],
         'email_address' => ['Email Address', 254, true],
-        'phone_number' => ['Phone Number', 25, true],
+        'phone_number' => ['Phone Number', 10, true],
         'billing_address_line_1' => ['Billing Address Line 1', 150, true],
         'billing_address_line_2' => ['Billing Address Line 2', 150, false],
         'city' => ['City', 80, true],
@@ -159,15 +159,24 @@ final readonly class CustomerService
                 if (array_key_exists($key, $input) && $input[$key] === null) {
                     throw new AppError('VALIDATION_ERROR', $label . ' must be text.');
                 }
+                // Check the supplied phone before text trimming can hide formatting characters.
+                if ($key === 'phone_number' && is_string($input[$key] ?? null)
+                    && $input[$key] !== '' && !preg_match('/\A[0-9]{10}\z/D', $input[$key])) {
+                    throw new AppError('VALIDATION_ERROR', 'Phone Number must contain exactly 10 digits (0-9).');
+                }
                 $values[$key] = Validation::text($input[$key] ?? ($required ? '' : null), $label, $limit, $required);
             }
         }
         if (($values['email_address'] ?? '') !== '' && !filter_var($values['email_address'], FILTER_VALIDATE_EMAIL)) {
             throw new AppError('VALIDATION_ERROR', 'Enter a valid Email Address.');
         }
-        if (isset($values['phone_number']) && (!preg_match('/\A[0-9 +()\-]+\z/D', $values['phone_number'])
-            || !preg_match('/[0-9]/', $values['phone_number']))) {
-            throw new AppError('VALIDATION_ERROR', 'Enter a valid Phone Number.');
+        if (isset($values['customer_name']) && !preg_match('/\p{L}/u', $values['customer_name'])) {
+            throw new AppError('VALIDATION_ERROR', 'Customer Name must contain at least one letter.');
+        }
+        if (($values['contact_name'] ?? '') !== ''
+            && (!preg_match('/\A[\p{L}\p{M} \x{2019}\x{0027}-]+\z/uD', $values['contact_name'])
+                || !preg_match('/\p{L}/u', $values['contact_name']))) {
+            throw new AppError('VALIDATION_ERROR', 'Contact Name may contain only letters, spaces, hyphens and apostrophes.');
         }
         if ($create || array_key_exists('is_active', $input)) {
             $values['is_active'] = $this->active(array_key_exists('is_active', $input) ? $input['is_active'] : 'T');

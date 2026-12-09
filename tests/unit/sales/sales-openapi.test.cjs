@@ -81,16 +81,31 @@ test('Customer writes require both contacts and document pair-based duplicate va
     assert(!(update.required || []).includes(field), 'Partial updates can retain saved contacts.');
     const ref = create.allOf[1].properties[field].$ref;
     assert.equal(update.allOf[1].properties[field].$ref, ref);
-    assert.equal(schemas[ref.split('/').at(-1)].minLength, 1);
+    assert.equal(schemas[ref.split('/').at(-1)].minLength, field === 'phone_number' ? 10 : 1);
   }
   assert.equal(schemas.CustomerEmailInput.format, 'email');
   const phone = new RegExp(schemas.CustomerPhoneInput.pattern);
-  assert(phone.test('+91 (98765) 43210'));
-  for (const invalid of ['', '   ', '+ ()--', '123abc']) assert(!phone.test(invalid));
+  assert(phone.test('9876543210'));
+  assert(phone.test('0123456789'));
+  assert.equal(schemas.CustomerPhoneInput.maxLength, 10);
+  for (const invalid of ['', '   ', '+ ()--', '123abc', '848474', '123456789', '12345678901', '+9876543210', '98765 43210', '98765-43210', '(9876543210)', ' 9876543210', '9876543210 ', '9876543210\n', '??????????']) assert(!phone.test(invalid));
   assert.match(create.description, /both contacts match the same existing Customer/);
   assert.match(update.description, /exclude the current Customer/);
   assert.match(spec.components.responses.CustomerQuoteError.description,
     /A customer with this email address and phone number already exists\./);
+});
+
+test('Customer name and contact input schemas match the agreed name rules', () => {
+  const name = new RegExp(schemas.CustomerNameInput.pattern, 'u');
+  const contact = new RegExp(schemas.CustomerContactNameInput.pattern, 'u');
+  for (const value of ['3M', '7 Eleven', 'Example Traders', 'अनिता']) assert(name.test(value));
+  for (const value of ['0105', '123-456', '   ']) assert(!name.test(value));
+  for (const value of ['', 'Alex', 'Anne-Marie', "Alex O'Connor", 'José O’Connor', 'अनिता राव']) assert(contact.test(value));
+  for (const value of ['Alex2', '123', 'Alex@Home', '---', 'Alex\n']) assert(!contact.test(value));
+  for (const schema of [schemas.CustomerCreateRequest, schemas.CustomerUpdateRequest]) {
+    assert.equal(schema.allOf[1].properties.customer_name.$ref, '#/components/schemas/CustomerNameInput');
+    assert.equal(schema.allOf[1].properties.contact_name.$ref, '#/components/schemas/CustomerContactNameInput');
+  }
 });
 
 test('Quote contract matches optional retry keys, workflow grants and joined Customer name', () => {

@@ -94,12 +94,15 @@ final class SalesPagesTest extends TestCase
         $base = '/modules/sales/customers';
         $form = $pages->handle('GET', $base . '/new', $this->actor(), [], []);
         self::assertSame(200, $form['status']);
+        self::assertStringContainsString('pattern="[0-9]{10}"', $form['body']);
+        self::assertStringContainsString('pattern="[\s\S]*\p{L}[\s\S]*"', $form['body']);
+        self::assertStringContainsString('Exactly 10 digits, without spaces or punctuation.', $form['body']);
         foreach (['email_address', 'phone_number'] as $field) {
             self::assertMatchesRegularExpression('/<input\b[^>]*name="' . $field . '"[^>]*\brequired\b/s', $form['body']);
         }
         $response = $pages->handle('POST', $base . '/new', $this->actor(), [
             'csrf_token' => 'csrf', 'action_reference' => 'customer-create', 'customer_name' => '<Customer>',
-            'email_address' => 'customer@example.com', 'phone_number' => '+91 98765 43210',
+            'email_address' => 'customer@example.com', 'phone_number' => '9876543210',
             'billing_address_line_1' => '12 Market Road', 'city' => 'Bengaluru', 'country' => 'India',
         ], []);
         self::assertSame(303, $response['status']);

@@ -1063,7 +1063,7 @@ paths:
             example:
               customer_name: Example Traders
               email_address: accounts@example.com
-              phone_number: '+91 98765 43210'
+              phone_number: '9876543210'
               billing_address_line_1: 12 Market Road
               city: Bengaluru
               country: India
@@ -3816,6 +3816,8 @@ components:
         - type: object
           properties:
             action_reference: { $ref: "#/components/schemas/ActionReference" }
+            customer_name: { $ref: "#/components/schemas/CustomerNameInput" }
+            contact_name: { $ref: "#/components/schemas/CustomerContactNameInput" }
             email_address: { $ref: "#/components/schemas/CustomerEmailInput" }
             phone_number: { $ref: "#/components/schemas/CustomerPhoneInput" }
             is_active: { $ref: "#/components/schemas/CustomerDetails/properties/is_active", default: "T" }
@@ -3829,6 +3831,8 @@ components:
         - type: object
           properties:
             action_reference: { $ref: "#/components/schemas/ActionReference" }
+            customer_name: { $ref: "#/components/schemas/CustomerNameInput" }
+            contact_name: { $ref: "#/components/schemas/CustomerContactNameInput" }
             email_address: { $ref: "#/components/schemas/CustomerEmailInput" }
             phone_number: { $ref: "#/components/schemas/CustomerPhoneInput" }
       minProperties: 1
@@ -3862,7 +3866,7 @@ components:
       unevaluatedProperties: false
       description: Omitted fields retain values; empty string clears optional text except email and phone, which
         cannot be cleared. The resulting Customer must have both valid contacts, so existing Customers with
-        missing contacts must supply them when edited. Reject with HTTP 409 (DUPLICATE_CUSTOMER) when both
+        missing or invalid contacts must correct them when edited. Reject with HTTP 409 (DUPLICATE_CUSTOMER) when both
         normalized contacts match the same other Customer in the signed-in company, including inactive
         Customers; exclude the current Customer. Email comparison ignores case and surrounding spaces; phone
         comparison ignores formatting characters. Supply at least one editable field. Generated id, Customer
@@ -3873,11 +3877,23 @@ components:
       minLength: 1
       maxLength: 254
       format: email
-    CustomerPhoneInput:
+    CustomerNameInput:
       type: string
       minLength: 1
-      maxLength: 25
-      pattern: '^(?=.*[0-9])[0-9 +()\-]+$'
+      maxLength: 100
+      pattern: '\p{L}'
+      description: Must contain at least one letter. Mixed alphanumeric names such as 3M are allowed.
+    CustomerContactNameInput:
+      type: string
+      maxLength: 100
+      pattern: '^(?:[\p{L}\p{M} ''\u2019\-]*\p{L}[\p{L}\p{M} ''\u2019\-]*)?(?![\s\S])'
+      description: Optional. Only Unicode letters, combining marks, spaces, hyphens and apostrophes are allowed; digits are rejected.
+    CustomerPhoneInput:
+      type: string
+      minLength: 10
+      maxLength: 10
+      pattern: '^[0-9]{10}(?![\s\S])'
+      description: Exactly 10 digits (0-9). Spaces, punctuation, country prefixes and other formatting are rejected.
     Customer:
       type: object
       description: Customer stored in ME_OE_CUSTOMERS after migration 004. API id maps to RECORD#; company context
@@ -7903,7 +7919,11 @@ components:
 
         - Enter a valid Email Address.
 
-        - Enter a valid Phone Number.
+        - Customer Name must contain at least one letter.
+
+        - Contact Name may contain only letters, spaces, hyphens and apostrophes.
+
+        - Phone Number must contain exactly 10 digits (0-9).
 
         - Enter Country.
 
@@ -8173,7 +8193,11 @@ components:
 
         - Enter a valid Email Address.
 
-        - Enter a valid Phone Number. - Enter Email Address. - Enter Phone Number. - A customer with this
+        - Customer Name must contain at least one letter.
+
+        - Contact Name may contain only letters, spaces, hyphens and apostrophes.
+
+        - Phone Number must contain exactly 10 digits (0-9). - Enter Email Address. - Enter Phone Number. - A customer with this
         email address and phone number already exists. - Enter Country.
 
         - Country must be 80 characters or fewer.

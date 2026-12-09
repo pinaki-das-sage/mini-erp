@@ -23,7 +23,7 @@ final class CustomerServiceTest extends TestCase
     private function input(string $reference = 'create-1'): array
     {
         return ['action_reference' => $reference, 'customer_name' => ' Example Traders ',
-            'email_address' => 'accounts+' . $reference . '@example.com', 'phone_number' => '+91 98765 43210',
+            'email_address' => 'accounts+' . $reference . '@example.com', 'phone_number' => '9876543210',
             'billing_address_line_1' => '12 Market Road', 'city' => 'Bengaluru', 'country' => 'India', 'postal_code' => '001234'];
     }
 
@@ -236,6 +236,59 @@ final class CustomerServiceTest extends TestCase
             [['postal_code' => 123]], [['country' => null]], [['is_active' => true]], [['payment_terms' => '']],
             [['notes' => null]], [['company_id' => 8]], [['id' => 5]], [['amount_customer_owes_us' => '20.00']],
         ];
+    }
+
+    public static function invalidCustomerNamesAndPhones(): array
+    {
+        $cases = [];
+        foreach (['0105', ' 0105 ', '123-456'] as $value) {
+            $cases[] = ['customer_name', $value];
+        }
+        foreach (['Alex2', '123', 'Alex@Home', '---'] as $value) {
+            $cases[] = ['contact_name', $value];
+        }
+        foreach (['848474', '123456789', '12345678901', '98765 43210', '+9876543210',
+            '98765-43210', '(9876543210)', ' 9876543210', '9876543210 ', "9876543210\n",
+            'abcdefghij', '１２３４５６７８９０'] as $value) {
+            $cases[] = ['phone_number', $value];
+        }
+        return $cases;
+    }
+
+    #[DataProvider('invalidCustomerNamesAndPhones')]
+    public function testInvalidNamesAndPhonesAreRejectedByCreateAndUpdateApi(string $field, string $value): void
+    {
+        $db = new CustomerMemoryConnection();
+        $api = new Api($db, Config::fromArray([]));
+        $headers = ['authorization' => 'Bearer ' . str_repeat('a', 64), 'content-type' => 'application/json'];
+        $response = $api->handle('POST', '/api/v1/sales/customers', [...$this->input(), $field => $value], $headers);
+        self::assertSame(400, $response['status']);
+        self::assertSame('VALIDATION_ERROR', json_decode($response['body'], true)['error']['code']);
+        self::assertSame([], $db->customers);
+        self::assertSame([], $db->audit);
+        self::assertSame([], $db->actions);
+
+        self::assertSame(201, $api->handle('POST', '/api/v1/sales/customers', $this->input(), $headers)['status']);
+        $saved = $db->customers;
+        $response = $api->handle('POST', '/api/v1/sales/customers/1/update', [$field => $value], $headers);
+        self::assertSame(400, $response['status']);
+        self::assertSame('VALIDATION_ERROR', json_decode($response['body'], true)['error']['code']);
+        self::assertSame($saved, $db->customers);
+        self::assertCount(1, $db->audit);
+        self::assertCount(1, $db->actions);
+    }
+
+    public function testMixedCustomerNamesInternationalContactNamesAndLeadingZeroPhoneAreAllowed(): void
+    {
+        $service = new CustomerService(new CustomerMemoryConnection());
+        $customer = $service->create($this->actor(), [...$this->input(), 'customer_name' => '3M',
+            'contact_name' => "José Anne-Marie O’Connor", 'phone_number' => '0123456789']);
+        self::assertSame('3M', $customer['customer_name']);
+        self::assertSame('0123456789', $customer['phone_number']);
+        foreach (["Alex O'Connor", 'अनिता राव', "Jose\u{0301}", ''] as $contact) {
+            $customer = $service->update($this->actor(), '1', ['customer_name' => '7 Eleven', 'contact_name' => $contact]);
+            self::assertSame($contact, $customer['contact_name']);
+        }
     }
 
     public function testPatchRejectsImmutableCalculatedEmptyAndUnsupportedInputs(): void
@@ -474,10 +527,12 @@ final class CustomerServiceTest extends TestCase
     {
         $db = new CustomerMemoryConnection();
         $service = new CustomerService($db);
-        $first = [...$this->input(), 'email_address' => 'Accounts@Example.com', 'phone_number' => '+91 (98765) 43210'];
+        $first = [...$this->input(), 'email_address' => 'Accounts@Example.com', 'phone_number' => '9876543210'];
         $service->create($this->actor(), $first);
+        // Previously stored formatted contacts must still participate in duplicate detection.
+        $db->customers[1]['PHONE_NUMBER'] = '(98765) 43210';
         $duplicate = [...$this->input('duplicate-contact'), 'customer_name' => 'Another name',
-            'email_address' => ' accounts@example.COM ', 'phone_number' => '919876543210'];
+            'email_address' => ' accounts@example.COM ', 'phone_number' => '9876543210'];
         $this->rejection(fn () => $service->create($this->actor(), $duplicate), 'DUPLICATE_CUSTOMER', 409);
         self::assertCount(1, $db->customers);
         self::assertCount(1, $db->audit);
@@ -510,7 +565,7 @@ final class CustomerServiceTest extends TestCase
         $service = new CustomerService($db);
         $first = $service->create($this->actor(), $this->input());
         $service->update($this->actor(), '1', ['email_address' => strtoupper($first['email_address']),
-            'phone_number' => '919876543210']);
+            'phone_number' => '9876543210']);
         $service->create($this->actor(), $this->input('second'));
         $this->rejection(fn () => $service->update($this->actor(), '2',
             ['email_address' => $first['email_address']]), 'DUPLICATE_CUSTOMER', 409);
@@ -519,7 +574,7 @@ final class CustomerServiceTest extends TestCase
         $service->update($this->actor(), '2', ['phone_number' => '1234567890']);
         $service->update($this->actor(), '2', ['email_address' => $first['email_address']]);
         $this->rejection(fn () => $service->update($this->actor(), '2',
-            ['phone_number' => '+91 (98765) 43210']), 'DUPLICATE_CUSTOMER', 409);
+            ['phone_number' => '9876543210']), 'DUPLICATE_CUSTOMER', 409);
         foreach (['email_address', 'phone_number'] as $field) {
             foreach (['', '   ', null] as $empty) {
                 $this->rejection(fn () => $service->update($this->actor(), '1', [$field => $empty]), 'VALIDATION_ERROR');
@@ -540,6 +595,20 @@ final class CustomerServiceTest extends TestCase
                 'email_address' => 'complete@example.com', 'phone_number' => '1234567890']);
             self::assertSame('Delhi', $saved['city']);
         }
+    }
+
+    public function testLegacyFormattedPhoneMustBeCorrectedWhenCustomerIsEdited(): void
+    {
+        $db = new CustomerMemoryConnection();
+        $service = new CustomerService($db);
+        $service->create($this->actor(), $this->input());
+        $db->customers[1]['PHONE_NUMBER'] = '(98765) 43210';
+        self::assertSame('(98765) 43210', $service->get($this->actor(), '1')['phone_number']);
+        $this->rejection(fn () => $service->update($this->actor(), '1', ['city' => 'Delhi']), 'VALIDATION_ERROR');
+        self::assertSame('Bengaluru', $db->customers[1]['CITY']);
+        $saved = $service->update($this->actor(), '1', ['city' => 'Delhi', 'phone_number' => '9876543210']);
+        self::assertSame('Delhi', $saved['city']);
+        self::assertSame('9876543210', $saved['phone_number']);
     }
 
     public function testDuplicateContactIsReportedByApiWithoutPersistingCustomer(): void
