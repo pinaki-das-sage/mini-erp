@@ -503,8 +503,3 @@ main:has(.logistics-workspace)>h1 {
     margin: .1rem;
   }
 }
-/* List search stays above the table and wraps on smaller screens. */
-.logistics-list-search { display: flex; align-items: flex-end; gap: .6rem; flex-wrap: wrap; margin: 1rem 0; }
-.logistics-list-search label { display: grid; gap: .35rem; flex: 1 1 20rem; max-width: 40rem; }
-.logistics-list-search input { width: 100%; min-width: 0; margin: 0; }
-.logistics-list-search button { margin: 0; }
