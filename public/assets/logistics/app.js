@@ -1,4 +1,5 @@
 import { initRecordDetails } from './details.js';
+import { searchListPage } from './list-search.js';
 // Logistics entry point: shared state, permissions, tabs, pagination and requests.
 import { initTrips } from './trips.js';
 import { initDrivers } from './drivers.js';
@@ -145,7 +146,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
   const updatePagination = (name, page, pageSize, itemCount) => {
     document.querySelector(`#${name}-page-label`).textContent = `Page ${page}`;
     document.querySelector(`#${name}-previous`).disabled = page <= 1 || logisticsState[name].loading;
-    document.querySelector(`#${name}-next`).disabled = itemCount < pageSize || logisticsState[name].loading;
+    document.querySelector(`#${name}-next`).disabled = (logisticsState[name].search ? !logisticsState[name].hasMore : itemCount < pageSize) || logisticsState[name].loading;
   };
 
   // Keep API values as text, including nested product and sales details.
@@ -164,7 +165,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
     badge.className = 'logistics-badge ' + (label === 'Active' ? 'logistics-badge-delivered' : 'logistics-badge-unknown');
     badge.textContent = label; textCell(row, '').replaceChildren(badge);
   };
-  const loadList = async (name) => {
+  const loadList = async (name, { reuseSearch = false } = {}) => {
     const state = logisticsState[name];
     const label = name.replaceAll('-', ' ');
     if (state.loading) return;
@@ -172,6 +173,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
       setListMessage(name, `You do not have permission to read ${name}.`, true);
       return false;
     }
+    if (!reuseSearch) state.searchItems = null;
     state.loading = true;
     const revision = state.revision || 0;
     setListMessage(name, `Loading ${label}...`);
@@ -182,12 +184,23 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
       const filters = new URLSearchParams(state.filters || {});
       if (name === 'trip-lines' && state.tripId) filters.set('trip_id', state.tripId);
       const filter = filters.size ? '&' + filters.toString() : '';
-      const result = await apiRequest(`/${name}?page=${state.page}&page_size=${state.pageSize}${filter}`);
+      const result = state.search
+        ? await searchListPage({
+          resource: name, term: state.search, page: state.page, pageSize: state.pageSize,
+          request: apiRequest, cachedItems: state.searchItems,
+          isCurrent: () => revision === (state.revision || 0),
+          onProgress: (count) => {
+            if (revision === (state.revision || 0)) setListMessage(name, `Searching ${label}... ${count} records checked.`);
+          },
+        })
+        : await apiRequest(`/${name}?page=${state.page}&page_size=${state.pageSize}${filter}`);
       if (revision !== (state.revision || 0)) return false;
       if (!result || !Array.isArray(result.items) || !Number.isInteger(result.page) || !Number.isInteger(result.page_size)) {
         throw new Error('The server returned an unexpected list response. Refresh and try again.');
       }
       const render = { trips: renderTrips, drivers: renderDrivers, vehicles: renderVehicles, 'trip-lines': renderTripLines }[name];
+      if (state.search) state.searchItems = result.allItems;
+      state.hasMore = result.hasMore;
       render(result.items);
       state.loaded = true;
       state.itemCount = result.items.length;
@@ -197,7 +210,9 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
         document.querySelector('#' + name + '-table-body').append(row);
       }
       updatePagination(name, state.page, state.pageSize, result.items.length);
-      setListMessage(name, result.items.length === 0
+      setListMessage(name, state.search
+        ? `${result.total} matching ${label}. Showing ${result.items.length} on page ${state.page}.`
+        : result.items.length === 0
         ? (state.page === 1 ? `No ${label} found.` : `No additional ${label} on this page.`)
         : `Loaded ${result.items.length} ${label}.`);
       return true;
@@ -205,6 +220,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
       if (revision !== (state.revision || 0)) return false;
       // Do not leave results from a different page/filter visible after a failed request.
       state.itemCount = 0;
+      state.hasMore = false;
       state.loaded = false;
       document.querySelector(`#${name}-table-body`).replaceChildren();
       setListMessage(name, errorMessage(error), true);
@@ -226,6 +242,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
     for (const name of ['vehicles', 'drivers', 'trip-lines']) {
       const state = logisticsState[name];
       state.revision = (state.revision || 0) + 1;
+      state.searchItems = null;
       state.loaded = false;
       state.itemCount = 0;
       document.querySelector(`#${name}-table-body`).replaceChildren();
@@ -272,12 +289,31 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
     document.querySelector(`#${name}-previous`).addEventListener('click', () => {
       if (logisticsState[name].page > 1) {
         logisticsState[name].page -= 1;
-        loadList(name);
+        loadList(name, { reuseSearch: true });
       }
     });
     document.querySelector(`#${name}-next`).addEventListener('click', () => {
       logisticsState[name].page += 1;
-      loadList(name);
+      loadList(name, { reuseSearch: true });
+    });
+  }
+
+  // Each list owns its query. A revision prevents an older request replacing newer results.
+  for (const name of ['vehicles', 'drivers', 'trips']) {
+    const form = document.querySelector(`#${name}-search-form`);
+    const input = document.querySelector(`#${name}-search`);
+    const applySearch = () => {
+      const state = logisticsState[name];
+      state.search = input.value.trim();
+      state.page = 1;
+      state.revision = (state.revision || 0) + 1;
+      state.loaded = false;
+      loadList(name, { reuseSearch: true });
+    };
+    form.addEventListener('submit', (event) => { event.preventDefault(); applySearch(); });
+    input.addEventListener('search', () => { if (input.value === '') applySearch(); });
+    document.querySelector(`#${name}-search-clear`).addEventListener('click', () => {
+      input.value = ''; applySearch(); input.focus();
     });
   }
 

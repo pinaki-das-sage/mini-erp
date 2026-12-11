@@ -27,7 +27,14 @@
     </div>
     <p class="logistics-note">Draft assignment keeps the Sales Order Submitted. Dispatch moves it to In Progress, and
       complete delivery closes it.</p>
-    <p id="trips-status" class="logistics-status" role="status" aria-live="polite"></p>
+    <form class="logistics-list-search" id="trips-search-form" role="search" aria-label="Search trips">
+          <label for="trips-search">Search trips
+            <input type="search" id="trips-search" name="search" maxlength="100" placeholder="Trip code, sales order, vehicle, driver or status" aria-controls="trips-table-body">
+          </label>
+          <button type="submit">Search</button>
+          <button type="button" class="button-secondary" id="trips-search-clear">Clear</button>
+        </form>
+        <p id="trips-status" class="logistics-status" role="status" aria-live="polite"></p>
     <p id="trips-error" class="error" role="alert" hidden></p>
     <div class="table-scroll">
       <table>
@@ -68,6 +75,13 @@
     </div>
     <div class="logistics-fleet-layout">
       <div class="logistics-fleet-list">
+        <form class="logistics-list-search" id="drivers-search-form" role="search" aria-label="Search drivers">
+          <label for="drivers-search">Search drivers
+            <input type="search" id="drivers-search" name="search" maxlength="100" placeholder="Code, name, phone, licence or assignment" aria-controls="drivers-table-body">
+          </label>
+          <button type="submit">Search</button>
+          <button type="button" class="button-secondary" id="drivers-search-clear">Clear</button>
+        </form>
         <p id="drivers-status" class="logistics-status" role="status" aria-live="polite"></p>
         <p id="drivers-error" class="error" role="alert" hidden></p>
         <div class="table-scroll">
@@ -160,6 +174,13 @@
     </div>
     <div class="logistics-fleet-layout">
       <div class="logistics-fleet-list">
+        <form class="logistics-list-search" id="vehicles-search-form" role="search" aria-label="Search vehicles">
+          <label for="vehicles-search">Search vehicles
+            <input type="search" id="vehicles-search" name="search" maxlength="100" placeholder="Code, registration, description or availability" aria-controls="vehicles-table-body">
+          </label>
+          <button type="submit">Search</button>
+          <button type="button" class="button-secondary" id="vehicles-search-clear">Clear</button>
+        </form>
         <p id="vehicles-status" class="logistics-status" role="status" aria-live="polite"></p>
         <p id="vehicles-error" class="error" role="alert" hidden></p>
         <div class="table-scroll">
