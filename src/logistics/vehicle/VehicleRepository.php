@@ -72,8 +72,19 @@ final class VehicleRepository
         return $vehicle;
     }
 
+    /** Serialize registration changes, including concurrent inserts with different formatting. */
+    public function lockRegistrationScope(int $companyId): void
+    {
+        $this->connection->query(
+            'SELECT ID FROM ME_COMPANY WHERE ID = :company_id FOR UPDATE',
+            ['company_id' => $companyId]
+        );
+    }
+
     public function duplicateExists(int $companyId, mixed $code, string $registration, ?int $excludeId = null): bool
     {
+        // Compare a canonical key on both sides, including previously saved formatted plates.
+        $registration = str_replace(['-', ' '], '', strtoupper(trim($registration)));
         $parameters = ['company_id' => $companyId, 'vehicle_code' => $code, 'registration' => $registration];
         $exclude = '';
         if ($excludeId !== null) {
@@ -81,8 +92,9 @@ final class VehicleRepository
             $parameters['id'] = $excludeId;
         }
         return $this->connection->query(
-            'SELECT ID FROM ME_LOG_VEHICLES WHERE COMPANY_ID = :company_id' . $exclude . '
-             AND (VEHICLE_CODE = :vehicle_code OR UPPER(TRIM(REGISTRATION_NUMBER)) = :registration)',
+            "SELECT ID FROM ME_LOG_VEHICLES WHERE COMPANY_ID = :company_id" . $exclude . "
+             AND (VEHICLE_CODE = :vehicle_code
+                  OR REPLACE(REPLACE(UPPER(TRIM(REGISTRATION_NUMBER)), '-', ''), ' ', '') = :registration)",
             $parameters
         ) !== [];
     }

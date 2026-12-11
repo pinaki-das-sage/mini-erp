@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MiniErp\logistics\driver;
 
 use MiniErp\shared\AppError;
+use MiniErp\sales\BusinessDate;
 
 class DriverValidator
 {
@@ -126,6 +127,11 @@ class DriverValidator
             throw new \InvalidArgumentException('Phone contains invalid characters.');
         }
 
+        // Formatting and a country prefix are allowed, but punctuation is not a digit.
+        if (strlen(preg_replace('/[^0-9]/', '', $value)) < 10) {
+            throw new \InvalidArgumentException('Phone must contain at least 10 digits.');
+        }
+
         return $value;
     }
 
@@ -156,6 +162,11 @@ class DriverValidator
 
         if ($date === false || $date->format('Y-m-d') !== $value) {
             throw new \InvalidArgumentException('Licence expiry must be a valid date in YYYY-MM-DD format.');
+        }
+
+        // Creation and update share this check, using the application's business date.
+        if ($value < BusinessDate::today()) {
+            throw new \InvalidArgumentException('Licence expiry must not be in the past.');
         }
 
         return $value;

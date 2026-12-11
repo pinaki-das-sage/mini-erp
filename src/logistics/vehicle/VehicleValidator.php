@@ -116,9 +116,13 @@ final class VehicleValidator
 
     private function registration(string $value): string
     {
-        $value = strtoupper(trim($value));
-        if ($value === '' || strlen($value) > 40 || preg_match('/[\x00-\x1F\x7F]/', $value)) {
-            throw new AppError('VALIDATION_ERROR', 'registration_number must contain 1-40 bytes without control characters.', 400);
+        // Check the submitted length before trimming so padding cannot hide an oversized value.
+        if (strlen($value) > 40) {
+            throw new AppError('VALIDATION_ERROR', 'registration_number must not exceed 40 characters.', 400);
+        }
+        $value = strtoupper(trim($value, ' '));
+        if (!preg_match('/\A[A-Z0-9]+(?:[ -][A-Z0-9]+)*\z/', $value)) {
+            throw new AppError('VALIDATION_ERROR', 'registration_number must contain only letters and digits, optionally separated by spaces or hyphens.', 400);
         }
         return $value;
     }

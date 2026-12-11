@@ -6,6 +6,7 @@ namespace MiniErp\logistics\driver;
 
 use MiniErp\shared\AppError;
 use MiniErp\shared\database\Connection;
+use MiniErp\sales\BusinessDate;
 
 class DriverRepository
 {
@@ -56,7 +57,8 @@ class DriverRepository
             ))
             AND NOT EXISTS (SELECT 1 FROM ME_LOG_TRIPS T WHERE T.COMPANY_ID = D.COMPANY_ID
                 AND T.DRIVER_ID = D.ID AND T.STATUS IN ('D', 'S')";
-        $parameters = ['company_id' => $companyId, 'departure_date' => $departureDate];
+        // Expiry is inclusive of the whole calendar day; a past departure must not admit an expired licence.
+        $parameters = ['company_id' => $companyId, 'departure_date' => max($departureDate, BusinessDate::today())];
         if ($excludeTripId !== null) {
             $sql .= ' AND T.ID <> :exclude_trip_id';
             $parameters['exclude_trip_id'] = $excludeTripId;

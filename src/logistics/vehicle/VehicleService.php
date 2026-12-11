@@ -69,6 +69,7 @@ final class VehicleService
         $data = $this->validator->validateCreate($input);
         $this->connection->begin();
         try {
+            $this->repository->lockRegistrationScope($actor->companyId);
             $auditUserId = $this->repository->auditUserId($actor->companyId, $actor->id);
             if ($this->repository->duplicateExists($actor->companyId, $data['vehicle_code'], $data['registration_number'])) {
                 throw new AppError('DUPLICATE_VEHICLE', 'Vehicle code or registration number already exists.', 409);
@@ -93,6 +94,10 @@ final class VehicleService
         $values = $this->validator->validateUpdate($input);
         $this->connection->begin();
         try {
+            // Take the company lock before the vehicle lock, consistently with create.
+            if (isset($values['VEHICLE_CODE']) || isset($values['REGISTRATION_NUMBER'])) {
+                $this->repository->lockRegistrationScope($actor->companyId);
+            }
             $vehicle = $this->repository->findById($actor->companyId, $id, true);
             $changes = $this->changedFields($vehicle, $values);
             if ($changes === []) {

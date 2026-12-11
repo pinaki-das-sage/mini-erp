@@ -8,6 +8,7 @@ use MiniErp\shared\AppError;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\database\DatabaseError;
 use MiniErp\shared\database\TransactionContext;
+use MiniErp\sales\BusinessDate;
 
 class TripRepository
 {
@@ -196,7 +197,9 @@ class TripRepository
             [
                 'companyId' => $companyId,
                 'driverId' => $driverId,
-                'departureDate' => $departureDate,
+                // Rechecked under resource locks on create, update and dispatch.
+                // A licence expiring on departure is valid through that day, but must also be valid today.
+                'departureDate' => max($departureDate, BusinessDate::today()),
             ],
             $tx
         );
