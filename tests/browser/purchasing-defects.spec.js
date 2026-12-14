@@ -169,3 +169,24 @@ test('vendor update sends saved version and a retry reference', async ({ page })
   expect(payload.action_reference).toMatch(/^[a-zA-Z0-9_-]{1,100}$/);
   expect(payload.status).toBe('inactive');
 });
+
+
+test('document filters only appear in Documents and return after switching back', async ({ page }) => {
+  await setup(page);
+  const type = page.locator('#purchasing-type');
+  const state = page.locator('#purchasing-state');
+  await expect(type).toBeVisible();
+  await expect(state).toBeVisible();
+  await type.selectOption('order');
+  await state.selectOption('draft');
+  await page.getByRole('button', { name: 'Vendors', exact: true }).click();
+  await expect(page.locator('#purchasing-heading')).toHaveText('Vendors');
+  await expect(type).toBeHidden();
+  await expect(state).toBeHidden();
+  await expect(page.getByLabel('Search', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Documents', exact: true }).click();
+  await expect(type).toBeVisible();
+  await expect(state).toBeVisible();
+  await expect(type).toHaveValue('order');
+  await expect(state).toHaveValue('draft');
+});

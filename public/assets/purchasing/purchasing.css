@@ -7,6 +7,7 @@
 #purchasing .purchase-flow span { color:var(--purchase-muted); font-size:.85rem; margin-top:.5rem; line-height:1.5; }
 #purchasing .purchase-filters { align-items:flex-end; }
 #purchasing .purchase-filters label { flex:1; }
+#purchasing .purchase-filters label[hidden] { display:none; }
 #purchasing .purchase-filters label:first-child { flex:2; }
 #purchasing input,#purchasing textarea,#purchasing select { border:1px solid #a9bac8; border-radius:.3rem; margin-top:.35rem; background-color:white; color:#182838; }
 #purchasing select { appearance:none; padding-right:2.5rem; background-image:linear-gradient(45deg,transparent 50%,#536575 50%),linear-gradient(135deg,#536575 50%,transparent 50%); background-size:5px 5px,5px 5px; background-repeat:no-repeat; background-position:calc(100% - 19px) center,calc(100% - 14px) center; }
