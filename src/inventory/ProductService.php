@@ -303,6 +303,9 @@ final readonly class ProductService
     private static function validate(array $input, bool $withSku = true): array
     {
         $name = self::text($input, 'name', 255);
+        if (!preg_match('/\p{L}/u', $name)) {
+            throw new AppError('VALIDATION_ERROR', 'name must contain at least one letter; it cannot be only digits or symbols.');
+        }
         $product = ['name' => $name];
         if ($withSku) {
             $sku = self::normaliseSku(self::text($input, 'sku', 50));
@@ -312,6 +315,9 @@ final readonly class ProductService
             $product['sku'] = $sku;
         }
         $product['unit_label'] = self::text($input, 'unit_label', 50);
+        if (!preg_match('/\A\p{L}[\p{L}\p{N} ._\/-]*\z/u', $product['unit_label'])) {
+            throw new AppError('VALIDATION_ERROR', 'unit_label must start with a letter, for example box or kg; it cannot be a number.');
+        }
         $weight = $input['unit_weight_grams'] ?? null;
         if (!is_int($weight) || $weight < 1 || $weight > 9999999999) {
             throw new AppError('VALIDATION_ERROR', 'unit_weight_grams must be a whole number of grams, at least 1.');

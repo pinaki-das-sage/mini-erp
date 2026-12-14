@@ -2,8 +2,8 @@
 <form id="product-edit-form" class="panel" method="post" action="#" data-product-id="{$data.product.id}">
   <input type="hidden" name="csrf_token" value="{$csrf}">
   <label>SKU <input value="{$data.product.sku}" readonly disabled></label>
-  <label>Product name <input name="name" required maxlength="255" value="{$data.product.name}"></label>
-  <label>Unit (for example box) <input name="unitLabel" required maxlength="50" value="{$data.product.unit}"></label>
+  <label>Product name <input name="name" required maxlength="255" pattern=".*\p{ldelim}L{rdelim}.*" title="Must contain at least one letter; digits or symbols alone are not allowed" value="{$data.product.name}"></label>
+  <label>Unit (for example box) <input name="unitLabel" required maxlength="50" pattern="\p{ldelim}L{rdelim}[\p{ldelim}L{rdelim}\p{ldelim}N{rdelim} ._\/\-]*" title="Must start with a letter, for example box or kg; a number alone is not allowed" value="{$data.product.unit}"></label>
   <label>Weight per unit (kg) <input name="unitWeightKg" required inputmode="decimal" value="{$data.product.weightKg}" pattern="[0-9]{ldelim}1,7{rdelim}([.][0-9]{ldelim}1,3{rdelim})?" title="A number of kilograms with up to 3 decimals, for example 0.5"></label>
   <label><input type="checkbox" name="active" value="1"{if $data.product.active} checked{/if}> Active</label>
   <button type="submit">Save changes</button>

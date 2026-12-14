@@ -2459,7 +2459,7 @@ paths:
         - Inventory
       summary: List products
       description: >
-        Paged product list for the signed-in company, ordered by SKU. Use q to search SKU and name
+        Paged product list for the signed-in company, ordered by SKU. Use query to search SKU and name
         (contains, any case), or sku, name and status to filter by column; filters combine. Each item says whether it can be deleted. Requires inventory.products:read.
       operationId: listProducts
       security:
@@ -2471,7 +2471,7 @@ paths:
         - name: pageSize
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
-        - name: q
+        - name: query
           in: query
           description: Search text matched against SKU and product name (max 100 characters).
           schema: { type: string, maxLength: 100, example: bolt }
@@ -2527,9 +2527,9 @@ paths:
               type: object
               required: [name, sku, unitLabel, unitWeightKg]
               properties:
-                name: { type: string, maxLength: 255, example: Steel Bolt }
+                name: { type: string, maxLength: 255, example: Steel Bolt, description: Must contain at least one letter. }
                 sku: { type: string, maxLength: 50, example: BOLT-01, description: Trimmed and upper-cased. Letters, digits, dot, underscore, hyphen. }
-                unitLabel: { type: string, maxLength: 50, example: box }
+                unitLabel: { type: string, maxLength: 50, example: box, description: Must start with a letter. }
                 unitWeightKg: { type: number, minimum: 0.001, multipleOf: 0.001, example: 0.5, description: Weight of one unit in kilograms. At most 3 decimals. }
       responses:
         '201':
@@ -2601,8 +2601,8 @@ paths:
               type: object
               required: [name, unitLabel, unitWeightKg, active]
               properties:
-                name: { type: string, maxLength: 255, example: Steel Bolt M8 }
-                unitLabel: { type: string, maxLength: 50, example: pack }
+                name: { type: string, maxLength: 255, example: Steel Bolt M8, description: Must contain at least one letter. }
+                unitLabel: { type: string, maxLength: 50, example: pack, description: Must start with a letter. }
                 unitWeightKg: { type: number, minimum: 0.001, multipleOf: 0.001, example: 0.45, description: Weight of one unit in kilograms. At most 3 decimals. }
                 active: { type: boolean, example: true }
       responses:

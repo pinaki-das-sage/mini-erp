@@ -54,6 +54,10 @@ final class ProductServiceTest extends TestCase
         return [
             'empty name' => [['name' => '   '] + self::VALID],
             'name too long' => [['name' => str_repeat('x', 256)] + self::VALID],
+            'numeric name' => [['name' => '123'] + self::VALID],
+            'symbol-only name' => [['name' => '_@%'] + self::VALID],
+            'numeric unit label' => [['unit_label' => '123'] + self::VALID],
+            'symbol-led unit label' => [['unit_label' => '_@%'] + self::VALID],
             'empty sku' => [['sku' => ''] + self::VALID],
             'sku too long' => [['sku' => str_repeat('A', 51)] + self::VALID],
             'empty unit label' => [['unit_label' => ''] + self::VALID],
