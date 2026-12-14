@@ -24,6 +24,7 @@ test('quantity and price contracts match whole units and nonnegative costs', () 
 });
 test('protected updates expose paired metadata and read versions', () => {
   for (const schema of [schemas.VendorUpdate, schemas.PurchaseDocumentUpdate]) {
+    assert.deepEqual(schema.required, ['expected_version', 'action_reference']);
     assert.equal(schema.properties.expected_version.type, 'string');
     assert.equal(schema.properties.action_reference.maxLength, 100);
     assert.deepEqual(schema.dependentRequired.expected_version, ['action_reference']);

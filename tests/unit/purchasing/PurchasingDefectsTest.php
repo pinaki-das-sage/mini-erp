@@ -196,6 +196,48 @@ final class PurchasingDefectsTest extends TestCase
             self::assertSame($type === 'receiver' ? 'draft' : 'submitted', $result['status']);
         }
     }
+    public function testUpdateEndpointsRequireVersionAndRetryProtectionBeforeWriting(): void
+    {
+        $db = $this->connection();
+        $db->expects(self::never())->method('begin');
+        $controllers = [new VendorController(new VendorModel($db)),
+            new PurchasingDocumentController(new PurchasingDocumentModel($db))];
+        foreach ($controllers as $controller) {
+            $business = $controller instanceof VendorController ? ['status' => 'inactive'] : ['notes' => 'Changed'];
+            foreach ([[], ['expected_version' => '2026-12-14T10:00:00.000003'], ['action_reference' => 'retry']] as $metadata) {
+                $this->invalid(fn () => $controller->update($this->actor(), $business + $metadata, ['id' => '1'], []), 'expected_version');
+            }
+        }
+    }
+
+    public function testUpdateEndpointsAcceptProtectedBusinessChanges(): void
+    {
+        foreach (['vendor', 'document'] as $type) {
+            $db = $this->connection();
+            $db->expects(self::once())->method('commit');
+            $controller = $type === 'vendor' ? new VendorController(new VendorModel($db))
+                : new PurchasingDocumentController(new PurchasingDocumentModel($db));
+            $business = $type === 'vendor' ? ['status' => 'inactive'] : ['notes' => 'Changed'];
+            $result = $controller->update($this->actor(), $business + [
+                'expected_version' => '2026-12-14T10:00:00.000003', 'action_reference' => 'protected-' . $type,
+            ], ['id' => '1'], []);
+            self::assertSame(1, $result['id']);
+            self::assertSame('2026-12-14T10:00:00.000004', $result['current_version']);
+        }
+    }
+
+    public function testProductLookupFiltersInactiveProductsBeforeApplyingLimit(): void
+    {
+        $db = $this->createMock(Connection::class);
+        $db->expects(self::once())->method('query')->willReturnCallback(static function (string $sql, array $params): array {
+            self::assertStringContainsString("AND IS_ACTIVE = 'Y'", $sql);
+            self::assertSame(['company_id' => 7, 'warehouse_id' => 'W01', 'search' => '%Widget%'], $params);
+            return [['PRODUCT_ID' => 31, 'PRODUCT_NAME' => 'Widget', 'SKU' => 'W-31', 'IS_ACTIVE' => 'Y']];
+        });
+        $products = (new \MiniErp\purchasing\model\PurchasingReferenceModel($db))->products($this->actor(), 'Widget');
+        self::assertSame([['product_id' => 31, 'name' => 'Widget', 'sku' => 'W-31', 'active' => true]], $products);
+    }
+
     public function testVendorSearchIsBoundAndPaginatedAcrossDataset(): void
     {
         $db = $this->connection(function (string $sql, array $params): ?array {

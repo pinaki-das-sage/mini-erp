@@ -103,7 +103,7 @@ final readonly class VendorController
         if ($changes === []) {
             throw new AppError('VALIDATION_ERROR', 'Provide at least one supported business field to update.');
         }
-        $changes += Mutation::metadata($input);
+        $changes += Mutation::metadata($input, true);
         return $this->vendors->update($actor, $params['id'], $changes)
             + ['message' => 'Vendor updated successfully.'];
     }

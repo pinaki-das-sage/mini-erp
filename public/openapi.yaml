@@ -2340,7 +2340,7 @@ paths:
                   current_version:
                     type: 'null'
                   result:
-                    $ref: '#/components/schemas/PurchaseDocumentUpdate'
+                    $ref: '#/components/schemas/PurchaseDocumentUpdateResult'
                   error:
                     type: 'null'
         '400':
@@ -6881,14 +6881,34 @@ components:
           format: date-time
           readOnly: true
           x-oracle-type: TIMESTAMP
+    PurchaseDocumentUpdateResult:
+      type: object
+      additionalProperties: false
+      required: [id, status, current_version, message]
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum: [draft, submitted, received]
+        current_version:
+          type: string
+          readOnly: true
+        message:
+          type: string
+        warehouse_id:
+          type: string
+          const: W01
     PurchaseDocumentUpdate:
       type: object
       additionalProperties: false
-      minProperties: 1
+      required: [expected_version, action_reference]
+      minProperties: 3
       dependentRequired:
         expected_version: [action_reference]
         action_reference: [expected_version]
-      description: Draft order headers and lines can change. Copied receiver/invoice fields are read-only except doc_date and notes. Submit/receive status actions must be sent separately from draft edits. Version metadata is optional for legacy callers; new clients should always send both fields. Invoice-only duedate and amountdue are server-calculated and cannot be supplied.
+      description: Draft order headers and lines can change. Copied receiver/invoice fields are read-only except doc_date and notes. Submit/receive status actions must be sent separately from draft edits. Both expected_version and action_reference are required on every update, including workflow actions. Invoice-only duedate and amountdue are server-calculated and cannot be supplied.
       properties:
         vendor_id:
           type: integer
@@ -7601,10 +7621,11 @@ components:
             $ref: '#/components/schemas/DocumentEntryCreate'
       description: 'Create a Draft order. Omit docno and order_id: the server assigns the same PO-001 style code to both.'
     VendorUpdate:
-      description: Only status and payment_terms may be updated. Supply at least one of these fields.
+      description: Only status and payment_terms may be updated. Supply at least one of these fields together with expected_version and action_reference.
       type: object
       additionalProperties: false
-      minProperties: 1
+      required: [expected_version, action_reference]
+      minProperties: 3
       dependentRequired:
         expected_version: [action_reference]
         action_reference: [expected_version]
@@ -9425,23 +9446,11 @@ components:
               notes: Handle with care
         error: null
     PurchaseDocumentUpdateRequest:
-      summary: Sample update JSON request
+      summary: Save notes on a Draft document; replace expected_version with the token from GET
       value:
-        payment_terms: net_15
-        status: pending
-        entries:
-          - id: 501
-            lineno: 1
-            description: Ergonomic office chair
-            notes: Deliver upstairs
-          - doc_id: 202
-            lineno: 3
-            product_id: 1003
-            description: Monitor stand
-            quantity: 1
-            unitcost: 30
-            lineamount: 30
-            notes: Handle with care
+        expected_version: '2026-12-14T10:00:00.000003'
+        action_reference: purchasing-update-example-1
+        notes: Deliver upstairs
     VendorInvoiceResponseSuccess:
       summary: Invoice with its two entries
       value:
@@ -9667,6 +9676,8 @@ components:
     VendorUpdateRequest:
       summary: Sample JSON request body for POST /purchasing/vendors/101
       value:
+        expected_version: '2026-12-14T10:00:00.000003'
+        action_reference: purchasing-update-example-1
         status: inactive
         payment_terms: net_15
     VendorReadSuccess:

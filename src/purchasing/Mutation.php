@@ -11,14 +11,14 @@ use MiniErp\shared\database\TransactionManager;
 use MiniErp\shared\security\Actor;
 use MiniErp\shared\security\Authorization;
 
-/** Versions use existing audit timestamps; no schema changes. New clients should send both metadata fields. */
+/** Versions use existing audit timestamps; no schema changes. HTTP update clients must send both metadata fields. */
 final class Mutation
 {
     public const VERSION_SQL = "TO_CHAR(COALESCE(WHENMODIFIED, WHENCREATED, TIMESTAMP '1970-01-01 00:00:00'), 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6')";
 
-    public static function metadata(array $input): array
+    public static function metadata(array $input, bool $required = false): array
     {
-        if (!array_key_exists('expected_version', $input) && !array_key_exists('action_reference', $input)) {
+        if (!$required && !array_key_exists('expected_version', $input) && !array_key_exists('action_reference', $input)) {
             return [];
         }
         if (!is_string($input['expected_version'] ?? null)
