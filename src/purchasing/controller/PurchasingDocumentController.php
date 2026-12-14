@@ -5,6 +5,7 @@ namespace MiniErp\purchasing\controller;
 
 use MiniErp\purchasing\model\PurchasingDocumentModel;
 use MiniErp\shared\AppError;
+use MiniErp\purchasing\Mutation;
 use MiniErp\purchasing\Id;
 use MiniErp\purchasing\Quantity;
 use MiniErp\shared\security\Actor;
@@ -45,7 +46,7 @@ final readonly class PurchasingDocumentController
         }
         self::allowFields($input, [
             'vendor_id', 'recordtype',
-            'doc_date', 'vendor_ref', 'delivery_addr', 'payment_terms', 'status', 'duedate', 'entries', 'source_document_id', 'notes',
+            'doc_date', 'vendor_ref', 'delivery_addr', 'payment_terms', 'status', 'entries', 'source_document_id', 'notes',
         ]);
         $type = $input['recordtype'] ?? 'order';
         if (!is_string($type) || !in_array($type, ['order', 'receiver', 'invoice'], true)) {
@@ -76,17 +77,8 @@ final readonly class PurchasingDocumentController
             'delivery_addr' => self::optionalString($input, 'delivery_addr', 400),
             'payment_terms' => self::enum($input, 'payment_terms', ['due_on_receipt', 'net_15', 'net_30'], 'net_30'),
             'status' => self::enum($input, 'status', ['draft', 'pending', 'received', 'submitted', 'completed'], 'draft'),
-            'duedate' => array_key_exists('duedate', $input)
-                ? self::date(self::requiredString($input, 'duedate', 10), 'duedate')
-                : null,
+            'duedate' => null,
         ];
-        if ($type === 'invoice') {
-            $expectedDueDate = self::dueDate($document['doc_date'], $document['payment_terms']);
-            if ($document['duedate'] !== null && $document['duedate'] !== $expectedDueDate) {
-                throw new AppError('VALIDATION_ERROR', 'duedate must match doc_date and payment_terms.');
-            }
-            $document['duedate'] = $expectedDueDate;
-        }
         if (!isset($input['entries']) || !is_array($input['entries']) || !array_is_list($input['entries']) || $input['entries'] === []) {
             throw new AppError('VALIDATION_ERROR', 'entries must be a non-empty JSON array.');
         }
@@ -94,6 +86,10 @@ final readonly class PurchasingDocumentController
         $lineNumbers = [];
         foreach ($input['entries'] as $entry) {
             $entries[] = self::createEntry(self::entryObject($entry), $lineNumbers);
+        }
+        $productIds = array_column($entries, 'product_id');
+        if (count(array_unique($productIds)) !== count($productIds)) {
+            throw new AppError('VALIDATION_ERROR', 'Products must be unique within an order.');
         }
         return $this->documents->create($actor, $document, $entries);
     }
@@ -105,7 +101,7 @@ final readonly class PurchasingDocumentController
             throw new AppError('VALIDATION_ERROR', 'Document update does not accept query parameters.');
         }
         $params['id'] = Id::fromRoute($params['id']);
-        self::allowFields($input, ['vendor_id', 'doc_date', 'vendor_ref', 'delivery_addr', 'notes', 'payment_terms', 'status', 'entries', 'remove_entry_ids']);
+        self::allowFields($input, ['vendor_id', 'doc_date', 'vendor_ref', 'delivery_addr', 'notes', 'payment_terms', 'status', 'entries', 'remove_entry_ids', 'expected_version', 'action_reference']);
         if ($input === []) {
             throw new AppError('VALIDATION_ERROR', 'Provide Draft fields, entries or a workflow action to update.');
         }
@@ -160,6 +156,10 @@ final readonly class PurchasingDocumentController
                 $entryIds[$entry['id']] = true;
             }
         }
+        if ($changes === []) {
+            throw new AppError('VALIDATION_ERROR', 'Provide at least one supported business field to update.');
+        }
+        $changes += Mutation::metadata($input);
         return $this->documents->update($actor, $params['id'], $changes);
     }
 
@@ -243,7 +243,7 @@ final readonly class PurchasingDocumentController
         $lineAmount = self::calculatedAmount($quantity, $unitCost);
         if (array_key_exists('lineamount', $entry)
             && abs((float) self::numeric($entry, 'lineamount', 2, false) - (float) $lineAmount) > 0.000001) {
-            throw new AppError('VALIDATION_ERROR', 'lineamount must equal the rounded whole-unit quantity multiplied by unitcost, rounded to two decimals.');
+            throw new AppError('VALIDATION_ERROR', 'lineamount must equal quantity multiplied by unitcost, rounded to two decimals.');
         }
         $result = [
             'lineno' => $line,
@@ -333,7 +333,7 @@ final readonly class PurchasingDocumentController
     {
         $value = $input[$field] ?? null;
         if ((!is_int($value) && !is_float($value)) || !is_finite((float) $value)
-            || ($positive && $value <= 0) || abs($value) >= $maximum
+            || ($positive ? $value <= 0 : $value < 0) || abs($value) >= $maximum
             || abs($value - round($value, $scale)) > 0.0000001) {
             throw new AppError('VALIDATION_ERROR', $field . ' must be a valid number with at most ' . $scale . ' decimal places.');
         }

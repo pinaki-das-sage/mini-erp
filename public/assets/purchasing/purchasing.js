@@ -9,6 +9,14 @@
   const vendorUpdate = find('#purchasing-update');
   const state = { section: 'documents', records: [], selected: null, editing: null, source: null,
     receivingAvailable: false, permissions: new Set(), vendors: new Map(), products: new Map(), page: 1, version: 0, busy: false, dirty: false, nextLine: 1 };
+  const pendingActions = new Map();
+  const vendorLabels = { vendor_id: 'Vendor code', name: 'Vendor name *', contact: 'Contact Person',
+    addr_1: 'Address line 1 *', addr_2: 'Address line 2', city: 'City *', country: 'Country *' };
+  const updatePayload = (record, payload) => {
+    const key = JSON.stringify([state.section, record.id, record.current_version, payload]);
+    if (!pendingActions.has(key)) pendingActions.set(key, [...crypto.getRandomValues(new Uint8Array(16))].map(value => value.toString(16).padStart(2, '0')).join(''));
+    return { ...payload, expected_version: record.current_version, action_reference: pendingActions.get(key) };
+  };
   const names = { order: 'Purchase order', receiver: 'Receiver', invoice: 'Vendor invoice' };
   const can = operation => state.permissions.has(operation);
   const money = value => Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -93,7 +101,7 @@
     const search = find('#purchasing-search').value.trim().toLowerCase();
     const filtered = state.records.filter(record =>
       (vendors || !type || record.recordtype === type) && (vendors || !filterStatus || record.status === filterStatus)
-      && [record.name, record.vendor_id, vendorName(record.vendor_id), record.docno, record.status].join(' ').toLowerCase().includes(search));
+      && (vendors || [record.name, record.vendor_id, vendorName(record.vendor_id), record.docno, record.status].join(' ').toLowerCase().includes(search)));
     for (const record of filtered) {
       const row = document.createElement('tr');
       if (vendors) {
@@ -116,7 +124,7 @@
       empty.className = 'purchase-empty';
       body.append(row);
     }
-    find('#vendors-page').textContent = 'Page ' + state.page + ' · Search applies to this page';
+    find('#vendors-page').textContent = 'Page ' + state.page + ' · Search covers all vendors';
     find('#vendors-previous').disabled = state.page === 1 || state.busy;
     find('#vendors-next').disabled = state.records.length < 25 || state.busy;
   }
@@ -133,7 +141,7 @@
       if (!can('purchasing.' + (isDocument() ? 'document' : 'vendor') + ':read')) {
         state.records = [];
       } else {
-        const records = await request(resource + (isDocument() ? '' : '?page=' + state.page + '&page_size=25'));
+        const records = await request(resource + (isDocument() ? '' : '?page=' + state.page + '&page_size=25&search=' + encodeURIComponent(find('#purchasing-search').value.trim())));
         if (version !== state.version) return false;
         state.records = records;
       }
@@ -169,7 +177,7 @@
     const body = table.createTBody();
     for (const entry of entries) {
       const row = body.insertRow();
-      for (const value of [entry.lineno, state.products.get(entry.product_id)?.name || entry.product_id,
+      for (const value of [entry.lineno, entry.product_name || state.products.get(entry.product_id)?.name || entry.description || 'Unavailable product',
         entry.description, entry.quantity, money(entry.unitcost), money(entry.lineamount), entry.notes]) cell(row, value);
     }
     return table;
@@ -198,7 +206,7 @@
       lines.replaceChildren();
       vendorUpdate.hidden = true;
       if (resource === 'vendors') {
-        for (const key of ['vendor_id', 'name', 'contact', 'email', 'phone', 'addr_1', 'addr_2', 'city', 'state', 'postal_code', 'country', 'payment_terms']) detailField(label(key), record[key]);
+        for (const key of ['vendor_id', 'name', 'contact', 'email', 'phone', 'addr_1', 'addr_2', 'city', 'state', 'postal_code', 'country', 'payment_terms']) detailField(vendorLabels[key] || label(key), record[key]);
         find('#purchasing-state-description').textContent = record.status === 'active'
           ? 'Active vendor: new purchase orders can be created.'
           : 'Inactive vendor: new orders are blocked. Existing invoices and unpaid amounts remain payable.';
@@ -292,9 +300,10 @@
   }
 
   async function submitOrder(record) {
-    if (!window.confirm('Submit ' + record.docno + '? Quantities round to whole units and amounts are recalculated. Its header and lines will become read-only.')) return;
+    if (!record.delivery_addr?.trim()) { message('Delivery address is required before submitting the order. Edit the draft to add it.', true); return; }
+    if (!window.confirm('Submit ' + record.docno + '? Its header and lines will become read-only.')) return;
     await saving(async () => {
-      await request('documents/' + encodeURIComponent(record.id), { status: 'submitted' });
+      await request('documents/' + encodeURIComponent(record.id), updatePayload(record, { status: 'submitted' }));
       await load();
       await showDetail(record.id);
       message('Order submitted. Header and lines are read-only.');
@@ -303,7 +312,7 @@
 
   async function submitInvoice(record) {
     await saving(async () => {
-      const result = await request('documents/' + encodeURIComponent(record.id), { status: 'submitted' });
+      const result = await request('documents/' + encodeURIComponent(record.id), updatePayload(record, { status: 'submitted' }));
       await load();
       await showDetail(record.id);
       message(result.message || 'Invoice submitted. No ledger entries were created.');
@@ -312,23 +321,22 @@
 
   async function receiveAll(record) {
     await saving(async () => {
-      const result = await request('documents/' + encodeURIComponent(record.id), { status: 'received' });
+      const result = await request('documents/' + encodeURIComponent(record.id), updatePayload(record, { status: 'received' }));
       await load();
       await showDetail(record.id);
       message(result.message || 'Goods received into W01.');
     });
   }
 
-  function normalizeQuantity(input) {
+  function validateQuantity(input) {
     input.setCustomValidity('');
     if (input.value === '') return;
     const raw = Number(input.value);
-    const rounded = Math.round(raw);
-    if (!Number.isFinite(raw) || raw <= 0 || rounded < 1 || rounded > 9999999999) {
-      input.setCustomValidity('Enter a quantity that rounds to between 1 and 9999999999 whole units.');
+    const valid = Number.isInteger(raw);
+    if (!valid || raw < 1 || raw > 9999999999) {
+      input.setCustomValidity('Enter a positive whole-number quantity between 1 and 9999999999; decimals are not allowed.');
       return;
     }
-    input.value = String(rounded);
   }
 
   function fillVendors(selected = '') {
@@ -348,9 +356,14 @@
     select.replaceChildren(new Option('Select an inventory product', ''));
     for (const product of state.products.values()) {
       const option = new Option(product.name + ' · ' + (product.sku || product.product_id) + (product.active ? '' : ' (inactive)'), product.product_id);
+      option.disabled = !product.active;
       select.append(option);
     }
-    if (selected && !state.products.has(Number(selected))) select.append(new Option(description || 'Product ' + selected, selected));
+    if (selected && !state.products.has(Number(selected))) {
+      const option = new Option(description || 'Unavailable product ' + selected, selected);
+      option.disabled = true;
+      select.append(option);
+    }
     select.value = String(selected || '');
   }
 
@@ -358,7 +371,7 @@
     let amount = 0;
     const lines = [...find('#purchasing-lines').children];
     for (const line of lines) {
-      const quantity = Math.round(Number(line.querySelector('[name="quantity"]').value));
+      const quantity = Number(line.querySelector('[name="quantity"]').value);
       const cost = Number(line.querySelector('[name="unitcost"]').value);
       const value = Math.round((quantity * cost + Number.EPSILON) * 100) / 100;
       if (Number.isFinite(value)) amount += value;
@@ -403,7 +416,9 @@
     message('Loading vendor and inventory choices…');
     try {
       const [vendors, products] = await Promise.all([request('references/vendors'), request('references/products')]);
+      if (record?.source_document_id) source = await request('documents/' + encodeURIComponent(record.source_document_id));
       if (version !== state.version) return;
+      if (source && !source.delivery_addr?.trim()) throw new Error('The source document needs a delivery address before a receiver or invoice can be created.');
       if (record && record.status !== 'draft') throw new Error('Only Draft documents can be edited.');
       if (!close()) return;
       vendors.forEach(vendor => state.vendors.set(vendor.id, vendor));
@@ -475,8 +490,15 @@
       const value = name => line.querySelector('[name="' + name + '"]').value;
       return { ...(line.dataset.id ? { id: Number(line.dataset.id) } : {}), lineno: Number(line.dataset.lineno),
         product_id: Number(value('product_id')), description: value('description').trim(),
-        quantity: Math.round(Number(value('quantity'))), unitcost: Number(value('unitcost')), notes: value('notes').trim() };
+        quantity: Number(value('quantity')), unitcost: Number(value('unitcost')), notes: value('notes').trim() };
     });
+    const products = new Set();
+    for (const entry of payload.entries) {
+      if (!Number.isInteger(entry.quantity) || entry.quantity < 1 || entry.quantity > 9999999999) throw new Error('Quantity must be a positive whole number; decimals are not allowed.');
+      if (!state.products.get(entry.product_id)?.active) throw new Error('Select an active inventory product on every line.');
+      if (products.has(entry.product_id)) throw new Error('Products must be unique within an order.');
+      products.add(entry.product_id);
+    }
     if (record) {
       const savedIds = lines.map(line => Number(line.dataset.id)).filter(Boolean);
       const removed = record.entries.filter(entry => !savedIds.includes(entry.id)).map(entry => entry.id);
@@ -491,7 +513,8 @@
     try { payload = documentPayload(); } catch (error) { message(error.message, true); return; }
     const recordId = state.editing?.id;
     saving(async () => {
-      const saved = await request('documents' + (recordId ? '/' + encodeURIComponent(recordId) : ''), payload);
+      const saved = await request('documents' + (recordId ? '/' + encodeURIComponent(recordId) : ''),
+        recordId ? updatePayload(state.editing, payload) : payload);
       close(true);
       await load();
       await showDetail(saved.id || recordId);
@@ -499,8 +522,17 @@
     });
   });
 
+  const validateVendorName = input => {
+    input.setCustomValidity(input.value.trim() && !/\p{L}/u.test(input.value)
+      ? 'Enter a name containing at least one letter.' : '');
+  };
+  for (const name of ['contact', 'city', 'state', 'country']) {
+    vendorForm.elements[name].addEventListener('input', event => validateVendorName(event.target));
+  }
   vendorForm.addEventListener('submit', event => {
     event.preventDefault();
+    for (const name of ['contact', 'city', 'state', 'country']) validateVendorName(vendorForm.elements[name]);
+    if (!vendorForm.reportValidity()) return;
     const payload = {};
     for (const element of vendorForm.elements) if (element.name && element.value.trim()) payload[element.name] = element.value.trim();
     saving(async () => {
@@ -513,7 +545,7 @@
     event.preventDefault();
     const id = state.selected.id;
     const payload = { status: vendorUpdate.elements.status.value, payment_terms: vendorUpdate.elements.payment_terms.value };
-    saving(async () => { await request('vendors/' + encodeURIComponent(id), payload); await load(); await showDetail(id); message('Vendor settings saved.'); });
+    saving(async () => { await request('vendors/' + encodeURIComponent(id), updatePayload(state.selected, payload)); await load(); await showDetail(id); message('Vendor settings saved.'); });
   });
 
   root.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
@@ -527,17 +559,27 @@
   find('#purchasing-new').addEventListener('click', () => {
     if (isDocument()) { openDocument(); return; }
     if (!close()) return;
-    vendorForm.reset(); find('#purchasing-list').hidden = true; vendorForm.hidden = false; state.dirty = false; message('');
+    vendorForm.reset();
+    for (const name of ['contact', 'city', 'state', 'country']) vendorForm.elements[name].setCustomValidity('');
+    find('#purchasing-list').hidden = true; vendorForm.hidden = false; state.dirty = false; message('');
     vendorForm.querySelector('input').focus();
   });
   find('#purchasing-refresh').addEventListener('click', load);
-  for (const id of ['purchasing-search', 'purchasing-type', 'purchasing-state']) find('#' + id).addEventListener('input', render);
+  let searchTimer;
+  find('#purchasing-search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    if (isDocument()) { render(); return; }
+    state.page = 1;
+    state.version++; // Discard an in-flight response as soon as the query changes.
+    searchTimer = setTimeout(load, 250);
+  });
+  for (const id of ['purchasing-type', 'purchasing-state']) find('#' + id).addEventListener('input', render);
   find('#vendors-previous').addEventListener('click', () => { state.page--; load(); });
   find('#vendors-next').addEventListener('click', () => { state.page++; load(); });
   [docForm, vendorForm].forEach(form => form.addEventListener('input', () => { state.dirty = true; }));
   docForm.addEventListener('input', () => { total(); dueDate(); });
   docForm.addEventListener('change', event => {
-    if (event.target.name === 'quantity') { normalizeQuantity(event.target); total(); }
+    if (event.target.name === 'quantity') { validateQuantity(event.target); total(); }
     dueDate();
   });
   docForm.addEventListener('input', event => {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace MiniErp\purchasing\model;
 
 use MiniErp\shared\AppError;
+use MiniErp\purchasing\Mutation;
 use MiniErp\purchasing\Numbering;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\database\DatabaseError;
@@ -13,7 +14,7 @@ use MiniErp\shared\security\Actor;
 
 final readonly class VendorModel
 {
-    private const SELECT_COLUMNS = "CNYID, ID, VENDOR_ID, NAME, STATUS, CONTACT, EMAIL, PHONE, ADDR_1, ADDR_2,
+    private const SELECT_COLUMNS = "CNYID, ID, TO_CHAR(COALESCE(WHENMODIFIED, WHENCREATED, TIMESTAMP '1970-01-01 00:00:00'), 'YYYY-MM-DD\"T\"HH24:MI:SS.FF6') AS VERSION, VENDOR_ID, NAME, STATUS, CONTACT, EMAIL, PHONE, ADDR_1, ADDR_2,
         CITY, STATE, POSTAL_CODE, COUNTRY, PAYMENT_TERMS, CREATEDBY, MODIFIEDBY,
         TO_CHAR(WHENCREATED, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF3\"Z\"') AS WHENCREATED,
         TO_CHAR(WHENMODIFIED, 'YYYY-MM-DD\"T\"HH24:MI:SS.FF3\"Z\"') AS WHENMODIFIED";
@@ -112,15 +113,16 @@ final readonly class VendorModel
     /** @param array{status?: string, payment_terms?: string} $changes */
     public function update(Actor $actor, int $id, array $changes): array
     {
-        return (new TransactionManager($this->connection))->run(
+        return Mutation::run($this->connection, $actor, 'purchasing.vendor', $id, $changes,
             function (TransactionContext $tx) use ($actor, $id, $changes): array {
                 $rows = $tx->query(
-                    'SELECT NAME FROM ME_PUR_VENDOR WHERE CNYID = :company_id AND ID = :id FOR UPDATE',
+                    'SELECT NAME, ' . Mutation::VERSION_SQL . ' AS VERSION FROM ME_PUR_VENDOR WHERE CNYID = :company_id AND ID = :id FOR UPDATE',
                     ['company_id' => $actor->companyId, 'id' => $id],
                 );
                 if ($rows === []) {
                     throw new AppError('NOT_FOUND', 'Vendor not found.', 404);
                 }
+                Mutation::check($rows[0], $changes);
                 $sets = [];
                 $bindings = ['company_id' => $actor->companyId, 'id' => $id, 'modified_by' => $actor->id];
                 foreach (['status', 'payment_terms'] as $field) {
@@ -130,7 +132,6 @@ final readonly class VendorModel
                     }
                 }
                 $sets[] = 'MODIFIEDBY = :modified_by';
-                $sets[] = 'WHENMODIFIED = SYSTIMESTAMP';
                 $tx->execute(
                     'UPDATE ME_PUR_VENDOR SET ' . implode(', ', $sets) . ' WHERE CNYID = :company_id AND ID = :id',
                     $bindings,
@@ -146,6 +147,7 @@ final readonly class VendorModel
         return [
             'cnyid' => (int) $row['CNYID'],
             'id' => (int) $row['ID'],
+            'current_version' => (string) $row['VERSION'],
             'vendor_id' => (string) $row['VENDOR_ID'],
             'name' => $row['NAME'],
             'status' => $row['STATUS'] === null ? null : strtolower((string) $row['STATUS']),

@@ -9,7 +9,7 @@
     <div class="purchase-summary"><strong>Warehouse</strong><span>W01 (single warehouse)</span></div>
     <label>Vendor reference <input name="vendor_ref" maxlength="40"></label>
     {include file='purchasing/payment_terms.tpl'}
-    <label>Delivery address <textarea name="delivery_addr" maxlength="400"></textarea></label>
+    <label>Delivery address * (required to submit) <textarea name="delivery_addr" maxlength="400"></textarea></label>
     <label>Document notes <textarea name="notes" maxlength="500"></textarea></label>
   </div>
   <p id="purchasing-due-date" class="purchase-muted"></p>
@@ -19,7 +19,7 @@
     <span id="purchasing-reference-status" role="status"></span>
   </div>
   <fieldset><legend>Item lines</legend>
-    <p class="purchase-muted">Quantities use whole units in W01. Decimals round to the nearest whole unit, with .5 rounded up. Quantities that round to zero are not allowed.</p>
+    <p class="purchase-muted">Quantities must be positive whole numbers in W01. Decimal quantities are not allowed.</p>
     <p id="purchasing-lines-help">Edit the items while this order is Draft. Submitting makes the header and lines read-only.</p>
     <div id="purchasing-lines"></div>
     <button type="button" id="purchasing-add-line">Add line</button>
@@ -32,7 +32,7 @@
   <fieldset class="purchasing-line"><legend>Line</legend><div class="purchasing-grid">
     <label>Inventory product * <select name="product_id" required><option value="">Select a product</option></select></label>
     <label>Description * <input name="description" maxlength="200" required></label>
-    <label>Quantity (whole units) * <input name="quantity" type="number" min="0.5" max="9999999999.49" step="any" required value="1"></label>
+    <label>Quantity (whole units) * <input name="quantity" type="number" min="1" max="9999999999" step="1" required value="1"></label>
     <label>Unit cost * <input name="unitcost" type="number" min="0" step="0.01" required value="0"></label>
     <label>Line notes <input name="notes" maxlength="500"></label>
   </div><div class="purchasing-toolbar"><span data-line-total class="purchase-muted"></span><button type="button" data-remove-line>Remove line</button></div></fieldset>

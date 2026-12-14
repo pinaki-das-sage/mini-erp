@@ -6796,6 +6796,9 @@ components:
         - whencreated
         - whenmodified
       properties:
+        product_name:
+          type: string
+          readOnly: true
         cnyid:
           type: integer
           minimum: 1
@@ -6882,7 +6885,48 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
+      dependentRequired:
+        expected_version: [action_reference]
+        action_reference: [expected_version]
+      description: Draft order headers and lines can change. Copied receiver/invoice fields are read-only except doc_date and notes. Submit/receive status actions must be sent separately from draft edits. Version metadata is optional for legacy callers; new clients should always send both fields. Invoice-only duedate and amountdue are server-calculated and cannot be supplied.
       properties:
+        vendor_id:
+          type: integer
+          minimum: 1
+          maximum: 999999999999999
+        doc_date:
+          type: string
+          format: date
+          description: Must be on or after the source document date for receivers and invoices.
+        vendor_ref:
+          type: string
+          maxLength: 40
+        delivery_addr:
+          type: string
+          maxLength: 400
+          description: May be incomplete while an order is Draft; nonblank required before submission.
+        notes:
+          type: string
+          maxLength: 500
+        remove_entry_ids:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 999999999999999
+        expected_version:
+          type: string
+          minLength: 26
+          maxLength: 26
+          description: Opaque audit timestamp token returned as current_version by GET. No schema migration is required. Supply together with action_reference; stale versions return 409 STALE_VERSION.
+        action_reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-zA-Z0-9_-]+$
+          description: Retry unchanged input with the same reference. Changed payload conflicts with 409 DUPLICATE_ACTION_CONFLICT.
         payment_terms:
           type: string
           enum:
@@ -6942,16 +6986,16 @@ components:
           maxLength: 200
           x-oracle-type: VARCHAR2(200)
         quantity:
-          type: number
-          exclusiveMinimum: 0
-          multipleOf: 0.001
-          exclusiveMaximum: 1e+35
+          type: integer
+          minimum: 1
+          maximum: 9999999999
           x-oracle-type: NUMBER(38,3)
         unitcost:
           type: number
           multipleOf: 0.01
+          minimum: 0
           exclusiveMaximum: 1e+36
-          exclusiveMinimum: -1e+36
+          description: Nonnegative unit cost; zero-cost orders and zero-total invoices are supported.
           x-oracle-type: NUMBER(38,2)
         notes:
           type: string
@@ -6970,11 +7014,28 @@ components:
       required:
         - id
       anyOf:
+        - required: [product_id]
+        - required: [quantity]
+        - required: [unitcost]
         - required:
             - description
         - required:
             - notes
       properties:
+        product_id:
+          type: integer
+          minimum: 1
+          maximum: 9999999999
+          description: Active inventory product; products must be unique within the final order.
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 9999999999
+        unitcost:
+          type: number
+          minimum: 0
+          multipleOf: 0.01
+          exclusiveMaximum: 1e+36
         id:
           type: integer
           x-oracle-type: NUMBER(15)
@@ -7001,6 +7062,10 @@ components:
         - type: object
           additionalProperties: false
           properties:
+            current_version:
+              type: string
+              description: Opaque audit timestamp version token; copy unchanged into expected_version.
+              readOnly: true
             vendor_id:
               type: integer
               x-oracle-type: NUMBER(15)
@@ -7126,6 +7191,10 @@ components:
         - type: object
           additionalProperties: false
           properties:
+            current_version:
+              type: string
+              description: Opaque audit timestamp version token; copy unchanged into expected_version.
+              readOnly: true
             vendor_id:
               type: integer
               x-oracle-type: NUMBER(15)
@@ -7251,6 +7320,10 @@ components:
         - type: object
           additionalProperties: false
           properties:
+            current_version:
+              type: string
+              description: Opaque audit timestamp version token; copy unchanged into expected_version.
+              readOnly: true
             vendor_id:
               type: integer
               x-oracle-type: NUMBER(15)
@@ -7383,6 +7456,7 @@ components:
       additionalProperties: false
       description: Create a Draft invoice from its source. Copied values are assigned by the server, together with
         docno and invoice_id (INV-001).
+      x-source-delivery-address-required: true
       required:
         - recordtype
         - source_document_id
@@ -7400,6 +7474,7 @@ components:
         doc_date:
           type: string
           format: date
+          description: Must be on or after source date. Creation requires a nonblank delivery address copied from the source.
         notes:
           type: string
           maxLength: 500
@@ -7421,6 +7496,7 @@ components:
       additionalProperties: false
       description: Create a Draft receiver from its source. Copied values are assigned by the server, together with
         docno and receiver_id (RCV-001).
+      x-source-delivery-address-required: true
       required:
         - recordtype
         - source_document_id
@@ -7438,6 +7514,7 @@ components:
         doc_date:
           type: string
           format: date
+          description: Must be on or after source date. Creation requires a nonblank delivery address copied from the source.
         notes:
           type: string
           maxLength: 500
@@ -7462,6 +7539,9 @@ components:
         - doc_date
         - entries
       properties:
+        notes:
+          type: string
+          maxLength: 500
         docno:
           type: string
           maxLength: 20
@@ -7497,9 +7577,8 @@ components:
           x-oracle-type: VARCHAR2(40)
         delivery_addr:
           type: string
-          minLength: 1
-          pattern: \S
           maxLength: 400
+          description: Nonblank required before submission; may be omitted on a Draft order.
           x-oracle-type: VARCHAR2(400)
         payment_terms:
           type: string
@@ -7513,17 +7592,8 @@ components:
           type: string
           enum:
             - draft
-            - pending
-            - received
-            - submitted
-            - completed
           maxLength: 10
           x-oracle-type: VARCHAR2(10)
-        duedate:
-          type: string
-          format: date
-          description: Optional invoice due date; must agree with date and payment_terms.
-          x-oracle-type: DATE
         entries:
           type: array
           minItems: 1
@@ -7535,7 +7605,21 @@ components:
       type: object
       additionalProperties: false
       minProperties: 1
+      dependentRequired:
+        expected_version: [action_reference]
+        action_reference: [expected_version]
       properties:
+        expected_version:
+          type: string
+          minLength: 26
+          maxLength: 26
+          description: Opaque audit timestamp token returned as current_version by GET. No schema migration is required. Supply together with action_reference; stale versions return 409 STALE_VERSION.
+        action_reference:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^[a-zA-Z0-9_-]+$
+          description: Retry unchanged input with the same reference. Changed payload conflicts with 409 DUPLICATE_ACTION_CONFLICT.
         status:
           type: string
           enum:
@@ -7578,6 +7662,10 @@ components:
             - whencreated
             - whenmodified
           properties:
+            current_version:
+              type: string
+              description: Opaque audit timestamp version token; copy unchanged into expected_version.
+              readOnly: true
             cnyid:
               type: integer
               minimum: 1

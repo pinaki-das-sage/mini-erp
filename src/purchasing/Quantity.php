@@ -11,14 +11,13 @@ final class Quantity
 
     public static function fromInput(mixed $value): int
     {
-        if ((!is_int($value) && !is_float($value)) || !is_finite((float) $value) || $value <= 0) {
-            throw new AppError('VALIDATION_ERROR', 'quantity must be a positive JSON number.');
+        if ((!is_int($value) && !is_float($value)) || !is_finite((float) $value) || $value <= 0 || floor((float) $value) !== (float) $value) {
+            throw new AppError('VALIDATION_ERROR', 'quantity must be a positive whole-number JSON number.');
         }
-        $rounded = round((float) $value, 0, PHP_ROUND_HALF_UP);
-        if ($rounded < 1 || $rounded > self::MAXIMUM) {
-            throw new AppError('VALIDATION_ERROR', 'quantity must round to between 1 and 9999999999 whole units.');
+        if ($value > self::MAXIMUM) {
+            throw new AppError('VALIDATION_ERROR', 'quantity must be between 1 and 9999999999 whole units.');
         }
-        return (int) $rounded;
+        return (int) $value;
     }
 
     public static function fromStored(mixed $value): int

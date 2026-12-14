@@ -6,6 +6,7 @@ namespace MiniErp\purchasing\controller;
 use MiniErp\purchasing\model\VendorModel;
 use MiniErp\shared\Api;
 use MiniErp\shared\AppError;
+use MiniErp\purchasing\Mutation;
 use MiniErp\purchasing\Id;
 use MiniErp\shared\security\Actor;
 
@@ -55,6 +56,11 @@ final readonly class VendorController
                 throw new AppError('VALIDATION_ERROR', $field . ' must not be blank.');
             }
         }
+        foreach (['contact', 'city', 'state', 'country'] as $field) {
+            if ($values[$field] !== null && trim($values[$field]) !== '' && !preg_match('/\p{L}/u', $values[$field])) {
+                throw new AppError('VALIDATION_ERROR', $field . ' must contain a name with at least one letter.');
+            }
+        }
         if ($values['email'] !== null && filter_var($values['email'], FILTER_VALIDATE_EMAIL) === false) {
             throw new AppError('VALIDATION_ERROR', 'email must be a valid email address.');
         }
@@ -83,7 +89,7 @@ final readonly class VendorController
     public function update(Actor $actor, array $input, array $params, array $query): array
     {
         $params['id'] = Id::fromRoute($params['id']);
-        self::allowFields($input, ['status', 'payment_terms']);
+        self::allowFields($input, ['status', 'payment_terms', 'expected_version', 'action_reference']);
         if ($input === []) {
             throw new AppError('VALIDATION_ERROR', 'Provide status or payment_terms to update.');
         }
@@ -94,6 +100,10 @@ final readonly class VendorController
         if (array_key_exists('payment_terms', $input)) {
             $changes['payment_terms'] = self::enum($input, 'payment_terms', self::PAYMENT_TERMS);
         }
+        if ($changes === []) {
+            throw new AppError('VALIDATION_ERROR', 'Provide at least one supported business field to update.');
+        }
+        $changes += Mutation::metadata($input);
         return $this->vendors->update($actor, $params['id'], $changes)
             + ['message' => 'Vendor updated successfully.'];
     }
