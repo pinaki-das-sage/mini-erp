@@ -98,8 +98,8 @@ test('Customer writes require both contacts and document pair-based duplicate va
 test('Customer name and contact input schemas match the agreed name rules', () => {
   const name = new RegExp(schemas.CustomerNameInput.pattern, 'u');
   const contact = new RegExp(schemas.CustomerContactNameInput.pattern, 'u');
-  for (const value of ['3M', '7 Eleven', 'Example Traders', 'अनिता']) assert(name.test(value));
-  for (const value of ['0105', '123-456', '   ']) assert(!name.test(value));
+  for (const value of ['Anne-Marie', "Alex O'Connor", 'José O’Connor', 'Example Traders', 'अनिता']) assert(name.test(value));
+  for (const value of ['0105', '123-456', '   ', '3M', '7 Eleven', 'Customer@Home', '---', 'Alex\n']) assert(!name.test(value));
   for (const value of ['', 'Alex', 'Anne-Marie', "Alex O'Connor", 'José O’Connor', 'अनिता राव']) assert(contact.test(value));
   for (const value of ['Alex2', '123', 'Alex@Home', '---', 'Alex\n']) assert(!contact.test(value));
   for (const schema of [schemas.CustomerCreateRequest, schemas.CustomerUpdateRequest]) {

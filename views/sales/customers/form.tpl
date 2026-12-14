@@ -21,8 +21,8 @@
                        maxlength="{$field.maxLength}"
                        value="{$data.customer[$field.name]}"
                        {if $field.name === 'customer_name'}
-                       pattern="[\s\S]*\p{ldelim}L{rdelim}[\s\S]*"
-                       title="Include at least one letter; names such as 3M are allowed."
+                       pattern="[\p{ldelim}L{rdelim}\p{ldelim}M{rdelim} '\u2019\-]*\p{ldelim}L{rdelim}[\p{ldelim}L{rdelim}\p{ldelim}M{rdelim} '\u2019\-]*"
+                       title="Use letters, spaces, hyphens and apostrophes only."
                        {elseif $field.name === 'contact_name'}
                        pattern="(?:[\p{ldelim}L{rdelim}\p{ldelim}M{rdelim} '\u2019\-]*\p{ldelim}L{rdelim}[\p{ldelim}L{rdelim}\p{ldelim}M{rdelim} '\u2019\-]*)?"
                        title="Use letters, spaces, hyphens and apostrophes only."
@@ -32,7 +32,7 @@
                        {/if}
                        {if $field.required}required{/if}>
                 {if $field.name === 'customer_name'}
-                    <small>Include at least one letter. Mixed names such as 3M are allowed.</small>
+                    <small>Letters, spaces, hyphens and apostrophes only. Digits are not allowed.</small>
                 {elseif $field.name === 'contact_name'}
                     <small>Optional. Letters, spaces, hyphens and apostrophes only.</small>
                 {elseif $field.name === 'phone_number'}

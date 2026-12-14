@@ -241,7 +241,7 @@ final class CustomerServiceTest extends TestCase
     public static function invalidCustomerNamesAndPhones(): array
     {
         $cases = [];
-        foreach (['0105', ' 0105 ', '123-456'] as $value) {
+        foreach (['0105', ' 0105 ', '123-456', '3M', '7 Eleven', 'Customer@Home', '<Customer>', '---'] as $value) {
             $cases[] = ['customer_name', $value];
         }
         foreach (['Alex2', '123', 'Alex@Home', '---'] as $value) {
@@ -278,16 +278,17 @@ final class CustomerServiceTest extends TestCase
         self::assertCount(1, $db->actions);
     }
 
-    public function testMixedCustomerNamesInternationalContactNamesAndLeadingZeroPhoneAreAllowed(): void
+    public function testInternationalNamesAndLeadingZeroPhoneAreAllowed(): void
     {
         $service = new CustomerService(new CustomerMemoryConnection());
-        $customer = $service->create($this->actor(), [...$this->input(), 'customer_name' => '3M',
+        $customer = $service->create($this->actor(), [...$this->input(), 'customer_name' => 'Anne-Marie O’Connor',
             'contact_name' => "José Anne-Marie O’Connor", 'phone_number' => '0123456789']);
-        self::assertSame('3M', $customer['customer_name']);
+        self::assertSame('Anne-Marie O’Connor', $customer['customer_name']);
         self::assertSame('0123456789', $customer['phone_number']);
         foreach (["Alex O'Connor", 'अनिता राव', "Jose\u{0301}", ''] as $contact) {
-            $customer = $service->update($this->actor(), '1', ['customer_name' => '7 Eleven', 'contact_name' => $contact]);
+            $customer = $service->update($this->actor(), '1', ['customer_name' => $contact === '' ? 'Example Traders' : $contact, 'contact_name' => $contact]);
             self::assertSame($contact, $customer['contact_name']);
+            self::assertSame($contact === '' ? 'Example Traders' : $contact, $customer['customer_name']);
         }
     }
 

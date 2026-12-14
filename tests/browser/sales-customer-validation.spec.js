@@ -15,7 +15,7 @@ for (const mode of ['new', 'edit']) {
     page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
     await page.route('**/*', route => route.fulfill({ body: '', contentType: 'text/plain' }));
     await page.setContent(html);
-    for (const [name, value] of Object.entries({ customer_name: '3M', contact_name: "José O’Connor",
+    for (const [name, value] of Object.entries({ customer_name: 'Example Traders', contact_name: "José O’Connor",
       email_address: 'accounts@example.com', phone_number: '0123456789',
       billing_address_line_1: '12 Market Road', city: 'Bengaluru', country: 'India' })) {
       await page.locator(`[name="${name}"]`).fill(value);
@@ -27,7 +27,7 @@ for (const mode of ['new', 'edit']) {
       });
     });
     for (const [name, invalidValues] of Object.entries({
-      customer_name: ['0105', '123-456'], contact_name: ['Alex2', 'Alex@Home', '---'],
+      customer_name: ['0105', '123-456', '3M', '7 Eleven', 'Customer@Home', '---'], contact_name: ['Alex2', 'Alex@Home', '---'],
       phone_number: ['848474', '123456789', '12345678901', '+9876543210', '98765 43210',
         '98765-43210', '(9876543210)', ' 9876543210', '9876543210 ', '１２３４５６７８９０'],
     })) {
@@ -44,6 +44,7 @@ for (const mode of ['new', 'edit']) {
     }
     for (const contact of ['', 'Anne-Marie', "Alex O'Connor", 'अनिता राव']) {
       await page.locator('[name="contact_name"]').fill(contact);
+      await page.locator('[name="customer_name"]').fill(contact || 'Example Traders');
       expect(await page.locator('form[action^="/modules/sales/customers/"]').evaluate(form => form.checkValidity())).toBe(true);
     }
     await expect(page.locator('[name="phone_number"]')).toHaveAttribute('inputmode', 'numeric');

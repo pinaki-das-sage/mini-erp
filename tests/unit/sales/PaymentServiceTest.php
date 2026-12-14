@@ -120,7 +120,7 @@ final class PaymentServiceTest extends TestCase
         $service = $this->service($db);
         $firstInput = $this->input('first-receipt', '100', 2);
         $first = $service->record($this->actor(), $invoice['invoice_number'], $firstInput);
-        $second = $service->record($this->actor(), $invoice['invoice_number'], [...$this->input('second-receipt', '200', 3), 'payment_date' => '2026-11-24']);
+        $second = $service->record($this->actor(), $invoice['invoice_number'], [...$this->input('second-receipt', '200', 3), 'payment_date' => '2026-11-25']);
         $third = $service->record($this->actor(), $invoice['invoice_number'], $this->input('third-receipt', '700', 4));
         self::assertSame('900.00', $first['payment']['amount_due']);
         self::assertSame('700.00', $second['payment']['amount_due']);
@@ -234,12 +234,12 @@ final class PaymentServiceTest extends TestCase
         $invoice = $this->submitted($db);
         $service = $this->service($db);
         $first = $service->record($this->actor(), $invoice['invoice_number'], $this->input());
-        $service->record($this->actor(), $invoice['invoice_number'], [...$this->input('second', '1', 3), 'payment_date' => '2026-11-24']);
+        $service->record($this->actor(), $invoice['invoice_number'], [...$this->input('second', '1', 3), 'payment_date' => '2026-11-25']);
         $history = $service->list($this->actor(), $invoice['invoice_number'], ['page' => '1', 'page_size' => '1']);
         self::assertSame([$first['payment']], $history['items']);
         self::assertSame(1, $history['page_size']);
         $second = $service->list($this->actor(), $invoice['invoice_number'], ['page' => '2', 'page_size' => '1'])['items'][0];
-        self::assertSame('2026-11-24', $second['payment_date'], 'History sorts by recording time, not Payment Date.');
+        self::assertSame('2026-11-25', $second['payment_date'], 'History sorts by recording time, not Payment Date.');
         self::assertArrayNotHasKey('action_reference', $second);
         self::assertArrayNotHasKey('id', $second);
         self::assertArrayNotHasKey('current_version', $second);
@@ -325,6 +325,7 @@ final class PaymentServiceTest extends TestCase
             [['payment_amount' => '10000000000000000'], 'Payment Amount exceeds the allowed numeric limit.'],
             [['payment_date' => null], 'Enter Payment Date.'], [['payment_date' => '2026-02-30'], 'Enter a valid Payment Date in YYYY-MM-DD format.'],
             [['payment_date' => '2026-11-23'], 'Payment Date must be on or after Invoice Date.'],
+            [['payment_date' => '2026-11-24'], 'Payment Date cannot be earlier than today.'],
             [['payment_date' => '2026-11-26'], 'Payment Date cannot be in the future.'],
             [['payment_reference' => str_repeat('x', 51)], 'Payment Reference must be 50 characters or fewer.'],
             [['payment_number' => 'PAY-OWN'], 'This request contains an unsupported or read-only field.'],
@@ -386,8 +387,19 @@ final class PaymentServiceTest extends TestCase
         $api = new Api($db, Config::fromArray([]));
         $headers = ['authorization' => 'Bearer ' . str_repeat('a', 64), 'content-type' => 'application/json'];
         $url = '/api/v1/sales/invoices/' . $invoice['invoice_number'] . '/payments';
-        self::assertSame(401, $api->handle('POST', $url, $this->input())['status']);
-        $created = $api->handle('POST', $url, $this->input(), $headers);
+        $input = [...$this->input(), 'payment_date' => \MiniErp\sales\BusinessDate::today()];
+        self::assertSame(401, $api->handle('POST', $url, $input)['status']);
+        $today = new \DateTimeImmutable($input['payment_date']);
+        foreach (['-1 day' => 'Payment Date cannot be earlier than today.',
+            '+1 day' => 'Payment Date cannot be in the future.'] as $offset => $message) {
+            $invalid = $api->handle('POST', $url,
+                [...$input, 'payment_date' => $today->modify($offset)->format('Y-m-d')], $headers);
+            self::assertSame(400, $invalid['status']);
+            self::assertSame($message, json_decode($invalid['body'], true)['error']['message']);
+            self::assertSame([], $db->payments);
+            self::assertSame('20.50', $db->customers[1]['BALANCE']);
+        }
+        $created = $api->handle('POST', $url, $input, $headers);
         self::assertSame(201, $created['status']);
         $body = json_decode($created['body'], true, 512, JSON_THROW_ON_ERROR);
         self::assertSame(3, $body['current_version']);
@@ -395,7 +407,7 @@ final class PaymentServiceTest extends TestCase
         self::assertSame(3, $body['result']['current_version']);
         self::assertSame(['payment', 'invoice', 'current_version'], array_keys($body['result']));
         self::assertSame('payment-1', $body['operation_id']);
-        self::assertSame($created['body'], $api->handle('POST', $url, $this->input(), $headers)['body']);
+        self::assertSame($created['body'], $api->handle('POST', $url, $input, $headers)['body']);
         $listed = $api->handle('GET', $url, [], $headers);
         self::assertSame(200, $listed['status']);
         $history = json_decode($listed['body'], true);
@@ -415,7 +427,7 @@ final class PaymentServiceTest extends TestCase
         $headers = ['authorization' => 'Bearer ' . str_repeat('a', 64), 'content-type' => 'application/json'];
         $url = '/api/v1/sales/invoices/' . $invoice['invoice_number'] . '/payments';
         $input = ['expected_version' => 2, 'payment_amount' => '7.25',
-            'payment_date' => '2026-11-25', 'payment_reference' => 'TEST-BANK-001'];
+            'payment_date' => \MiniErp\sales\BusinessDate::today(), 'payment_reference' => 'TEST-BANK-001'];
         $response = $api->handle('POST', $url, $input, $headers);
         self::assertSame(201, $response['status']);
         $body = json_decode($response['body'], true, 512, JSON_THROW_ON_ERROR);

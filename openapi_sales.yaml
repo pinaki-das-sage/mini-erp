@@ -469,7 +469,7 @@ paths:
                 summary: Editable template
                 description: Replace the reference strings, date and amount. Use the latest Submitted Invoice
                   current_version as expected_version and its actual number in the path. Payment Date must
-                  be on/after Invoice Date and not after the business date. This template is not ready to execute unchanged.
+                  equal today in the configured business timezone (default Asia/Kolkata). This template is not ready to execute unchanged.
                 value:
                   expected_version: 1
                   payment_amount: "0.01"
@@ -848,10 +848,10 @@ components:
     CustomerDetails:
       type: object
       properties:
-        customer_name: { type: string, maxLength: 100, minLength: 1 }
-        contact_name: { type: string, maxLength: 100 }
+        customer_name: { type: string, maxLength: 100, minLength: 1, pattern: '^[\p{L}\p{M} ''\u2019\-]*\p{L}[\p{L}\p{M} ''\u2019\-]*(?![\s\S])' }
+        contact_name: { type: string, maxLength: 100, pattern: '^(?:[\p{L}\p{M} ''\u2019\-]*\p{L}[\p{L}\p{M} ''\u2019\-]*)?(?![\s\S])' }
         email_address: { type: string, maxLength: 254, anyOf: [ { const: "" }, { format: email } ] }
-        phone_number: { type: string, maxLength: 25, pattern: "^[0-9 +()\\-]*$" }
+        phone_number: { type: string, minLength: 10, maxLength: 10, pattern: '^[0-9]{10}(?![\s\S])' }
         billing_address_line_1: { type: string, maxLength: 150, minLength: 1 }
         billing_address_line_2: { type: string, maxLength: 150 }
         city: { type: string, maxLength: 80, minLength: 1 }
@@ -1742,7 +1742,7 @@ components:
         action_reference: { $ref: "#/components/schemas/ActionReference" }
         expected_version: { $ref: "#/components/schemas/SalesDocumentActionRequest/properties/expected_version" }
         payment_amount: { $ref: "#/components/schemas/PaymentAmount" }
-        payment_date: { type: string, format: date }
+        payment_date: { type: string, format: date, description: "Must equal today in the configured business timezone (default Asia/Kolkata). Past and future dates are rejected." }
         payment_reference: { type: string, minLength: 1, maxLength: 50, pattern: \S }
       required: [ expected_version, payment_amount, payment_date, payment_reference ]
       additionalProperties: false

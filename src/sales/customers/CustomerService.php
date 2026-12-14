@@ -170,8 +170,10 @@ final readonly class CustomerService
         if (($values['email_address'] ?? '') !== '' && !filter_var($values['email_address'], FILTER_VALIDATE_EMAIL)) {
             throw new AppError('VALIDATION_ERROR', 'Enter a valid Email Address.');
         }
-        if (isset($values['customer_name']) && !preg_match('/\p{L}/u', $values['customer_name'])) {
-            throw new AppError('VALIDATION_ERROR', 'Customer Name must contain at least one letter.');
+        if (isset($values['customer_name'])
+            && (!preg_match('/\A[\p{L}\p{M} \x{2019}\x{0027}-]+\z/uD', $values['customer_name'])
+                || !preg_match('/\p{L}/u', $values['customer_name']))) {
+            throw new AppError('VALIDATION_ERROR', 'Customer Name may contain only letters, spaces, hyphens and apostrophes.');
         }
         if (($values['contact_name'] ?? '') !== ''
             && (!preg_match('/\A[\p{L}\p{M} \x{2019}\x{0027}-]+\z/uD', $values['contact_name'])

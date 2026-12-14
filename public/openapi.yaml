@@ -1600,8 +1600,7 @@ paths:
               template:
                 summary: Editable template
                 description: Replace the reference strings, date and amount. Use the latest Submitted Invoice current_version
-                  as expected_version and its actual number in the path. Payment Date must be on/after Invoice
-                  Date and not after the business date. This template is not ready to execute unchanged.
+                  as expected_version and its actual number in the path. Payment Date must equal today in the configured business timezone (default Asia/Kolkata). This template is not ready to execute unchanged.
                 value:
                   expected_version: 1
                   payment_amount: '0.01'
@@ -3881,8 +3880,8 @@ components:
       type: string
       minLength: 1
       maxLength: 100
-      pattern: '\p{L}'
-      description: Must contain at least one letter. Mixed alphanumeric names such as 3M are allowed.
+      pattern: '^[\p{L}\p{M} ''\u2019\-]*\p{L}[\p{L}\p{M} ''\u2019\-]*(?![\s\S])'
+      description: Only Unicode letters, combining marks, spaces, hyphens and apostrophes are allowed; at least one letter is required and digits are rejected.
     CustomerContactNameInput:
       type: string
       maxLength: 100
@@ -5224,6 +5223,7 @@ components:
         payment_date:
           type: string
           format: date
+          description: Must equal today in the configured business timezone (default Asia/Kolkata). Past and future dates are rejected.
         payment_reference:
           type:
             - string
@@ -7919,7 +7919,7 @@ components:
 
         - Enter a valid Email Address.
 
-        - Customer Name must contain at least one letter.
+        - Customer Name may contain only letters, spaces, hyphens and apostrophes.
 
         - Contact Name may contain only letters, spaces, hyphens and apostrophes.
 
@@ -8008,6 +8008,8 @@ components:
         - Enter a valid Payment Date in YYYY-MM-DD format.
 
         - Payment Date must be on or after Invoice Date.
+
+        - Payment Date cannot be earlier than today.
 
         - Payment Date cannot be in the future.
 
@@ -8193,7 +8195,7 @@ components:
 
         - Enter a valid Email Address.
 
-        - Customer Name must contain at least one letter.
+        - Customer Name may contain only letters, spaces, hyphens and apostrophes.
 
         - Contact Name may contain only letters, spaces, hyphens and apostrophes.
 
@@ -8281,6 +8283,8 @@ components:
         - Enter a valid Payment Date in YYYY-MM-DD format.
 
         - Payment Date must be on or after Invoice Date.
+
+        - Payment Date cannot be earlier than today.
 
         - Payment Date cannot be in the future.
 
