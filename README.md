@@ -1,5 +1,6 @@
 # Mini ERP graduate project: two-week delivery plan
 
+
 ## 1. Purpose and agreed commitment
 
 **Participants:** 11 graduates: 7 developers and 4 QAs.  
