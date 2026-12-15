@@ -123,7 +123,7 @@ final readonly class OrderService
     {
         $numberFilter = $sources ? 'quote_number' : 'order_number';
         $page = Api::pagination($query, [$numberFilter, 'customer_code', 'warehouse_id', 'from_date', 'to_date', ...($sources ? [] : ['status'])]);
-        $where = 'D.CNY# = :company_id AND D.DOCUMENT_TYPE = :document_type';
+        $where = "D.CNY# = :company_id AND D.DOCUMENT_TYPE = :document_type AND D.IS_DELETED = 'N'";
         $binds = ['company_id' => $actor->companyId, 'document_type' => $sources ? 'SALES_QUOTE' : 'SALES_ORDER',
             'offset_rows' => $page['offset'], 'limit_rows' => $page['page_size']];
         if ($sources) {
@@ -222,11 +222,16 @@ final readonly class OrderService
             if ($this->assigned($lines)) { throw new AppError('INVALID_STATE', 'This Order has a valid Logistics Trip assignment.', 409); }
             $binds = ['company_id' => $actor->companyId, 'id' => $row['RECORD#']];
             if ($action === 'delete') {
-                // Drafts have never reserved stock. All future Logistics writers must acquire this parent lock.
-                $tx->execute('DELETE FROM ME_OE_DOCUMENT_LINES WHERE CNY# = :company_id AND DOCUMENT_RECORD# = :id', $binds);
-                $tx->execute('DELETE FROM ME_OE_SOURCE_LINKS WHERE CNY# = :company_id AND TARGET_DOCUMENT_RECORD# = :target_id',
-                    ['company_id' => $actor->companyId, 'target_id' => $row['RECORD#']]);
-                $tx->execute("DELETE FROM ME_OE_DOCUMENTS WHERE CNY# = :company_id AND RECORD# = :id AND DOCUMENT_TYPE = 'SALES_ORDER'", $binds);
+                if ((int) $row['VERSION'] >= 9999999999) { throw new AppError('INVALID_STATE', 'Order version capacity exhausted.', 409); }
+                if ($this->inventory === null) { throw new AppError('INVENTORY_UNAVAILABLE', 'Inventory deletion guard is not connected.', 503); }
+                try { $this->inventory->assertDeletable($tx, $actor, (string) $row['RECORD#']); }
+                catch (DatabaseError) { throw new AppError('INVENTORY_UNAVAILABLE', 'Unable to verify Inventory reservations for deletion.', 503); }
+                // Released reservations and cancelled Trips retain these identities and the Quote link.
+                $written = $tx->execute("UPDATE ME_OE_DOCUMENTS SET IS_DELETED = 'Y', DELETED_AT = CURRENT_TIMESTAMP,
+                    VERSION = VERSION + 1, WHENMODIFIED = CURRENT_TIMESTAMP
+                    WHERE CNY# = :company_id AND RECORD# = :id AND DOCUMENT_TYPE = 'SALES_ORDER'
+                      AND STATUS = 'DRAFT' AND IS_DELETED = 'N'", $binds);
+                if ($written !== 1) { throw new AppError('INVALID_STATE', 'Order could not be deleted.', 409); }
                 return ['order_number' => $number, 'deleted' => true, 'current_version' => null];
             }
             if ($action === 'submit') {
@@ -266,9 +271,10 @@ final readonly class OrderService
         $rows = $tx->query("SELECT D.*, TO_CHAR(DOCUMENT_DATE, 'YYYY-MM-DD') AS DATE_TEXT,
             TO_CHAR(REQUESTED_DELIVERY_DATE, 'YYYY-MM-DD') AS DELIVERY_DATE_TEXT,
             TO_CHAR(VALID_UNTIL, 'YYYY-MM-DD') AS VALID_UNTIL_TEXT FROM ME_OE_DOCUMENTS D
-            WHERE CNY# = :company_id AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number FOR UPDATE",
+            WHERE CNY# = :company_id AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number
+              AND IS_DELETED = 'N' FOR UPDATE",
             ['company_id' => $actor->companyId, 'document_type' => $type, 'document_number' => $number]);
-        if ($rows === []) { throw new AppError('NOT_FOUND', 'Document not found.', 404); }
+        if ($rows === [] || ($rows[0]['IS_DELETED'] ?? 'N') !== 'N') { throw new AppError('NOT_FOUND', 'Document not found.', 404); }
         return $rows[0];
     }
 
@@ -276,7 +282,7 @@ final readonly class OrderService
     private function lockOrder(TransactionContext $tx, Actor $actor, string $number): array
     {
         $rows = $tx->query("SELECT RECORD# FROM ME_OE_DOCUMENTS WHERE CNY# = :company_id
-            AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number",
+            AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number AND IS_DELETED = 'N'",
             ['company_id' => $actor->companyId, 'document_type' => 'SALES_ORDER', 'document_number' => $number]);
         if ($rows === []) { throw new AppError('NOT_FOUND', 'Order not found.', 404); }
         $links = $this->sourceLink($tx, $actor, (string) $rows[0]['RECORD#']);

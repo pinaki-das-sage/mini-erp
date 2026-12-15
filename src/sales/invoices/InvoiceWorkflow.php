@@ -80,7 +80,7 @@ final readonly class InvoiceWorkflow
         }
         return $this->actions->run($actor, 'edit', $number, $input, function (TransactionContext $tx) use ($actor, $number, $input): array {
             $this->fields($input);
-            $header = $this->store->header($tx, $actor, $this->number($number));
+            $header = $this->store->lockInvoiceWithSource($tx, $actor, $this->number($number));
             $this->version($header, $input);
             DocumentRules::requireAction('invoice', 'edit', $this->status($header));
             $this->unused($tx, $actor, $header, 'edit');
@@ -112,17 +112,13 @@ final readonly class InvoiceWorkflow
         }
         return $this->actions->run($actor, $action, $number, $input, function (TransactionContext $tx) use ($actor, $number, $action, $input): array {
             Validation::allowedFields($input, ['action_reference', 'expected_version']);
-            $header = $this->store->header($tx, $actor, $this->number($number));
+            $header = $this->store->lockInvoiceWithSource($tx, $actor, $this->number($number));
             $this->version($header, $input, $action !== 'delete');
             $payments = $this->store->payments($tx, $actor, $header['RECORD#']);
             $hasPayments = (int) $payments['PAYMENT_COUNT'] > 0;
             $downstream = $this->store->downstream($tx, $actor, $header['RECORD#']);
             DocumentRules::requireAction('invoice', $action, $this->status($header), $downstream, $hasPayments);
             if ($action === 'delete') {
-                $source = $this->store->source($tx, $actor, $header['RECORD#']);
-                if ($source !== null) {
-                    $this->store->header($tx, $actor, $source['DOCUMENT_NUMBER'], 'SALES_ORDER');
-                }
                 $this->saveSource($tx, $actor, $header['RECORD#'], null);
                 $binds = ['company_id' => $actor->companyId, 'id' => $header['RECORD#']];
                 $tx->execute('DELETE FROM ME_OE_DOCUMENT_LINES WHERE CNY# = :company_id AND DOCUMENT_RECORD# = :id', $binds);

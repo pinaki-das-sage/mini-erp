@@ -67,7 +67,11 @@ final readonly class PaymentService
             }
             $date = Validation::date($date, 'Payment Date');
             Validation::dateRange($date, $header['SAVED_DATE'], 'Payment Date', 'Invoice Date');
-            Validation::notFuture($date, ($this->businessDate)(), 'Payment Date');
+            $today = ($this->businessDate)();
+            if ($date < $today) {
+                throw new AppError('VALIDATION_ERROR', 'Payment Date cannot be earlier than today.');
+            }
+            Validation::notFuture($date, $today, 'Payment Date');
             $reference = Validation::text($input['payment_reference'] ?? '', 'Payment Reference', 50, false);
 
             // Payments on an existing Invoice are allowed even if its Customer is now inactive.
@@ -182,7 +186,7 @@ final readonly class PaymentService
             $binds['action_reference'] = $reference;
         }
         // Compute running totals over all receipts in recording order BEFORE filtering/pagination.
-        // Payment dates may be backdated; recorded receipt order and exact Oracle NUMBER values are authoritative.
+        // Existing receipts may have historical dates; recording order and exact Oracle NUMBER values are authoritative.
         $sql = 'SELECT R.PAYMENT_NUMBER, TO_CHAR(R.PAYMENT_AMOUNT, ' . InvoiceStore::MONEY . ') AS PAYMENT_AMOUNT,
             TO_CHAR(R.PAYMENT_DATE, \'YYYY-MM-DD\') AS PAYMENT_DATE, R.PAYMENT_REFERENCE, R.CREATED_BY,
             TO_CHAR(R.RECORDED_AT AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.FF6"Z"\') AS CREATED_AT,

@@ -279,7 +279,7 @@ final readonly class SalesFulfillment
     /** Same Quote -> Order parent synchronization protocol as OrderService; Logistics already holds its Trip. */
     private function lockOrder(TransactionContext $tx, Actor $actor, string $number): array
     {
-        $rows = $tx->query('SELECT RECORD# FROM ME_OE_DOCUMENTS WHERE CNY# = :company_id AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number',
+        $rows = $tx->query("SELECT RECORD# FROM ME_OE_DOCUMENTS WHERE CNY# = :company_id AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number AND IS_DELETED = 'N'",
             ['company_id' => $actor->companyId, 'document_type' => 'SALES_ORDER', 'document_number' => $number]);
         if ($rows === []) { throw new AppError('NOT_FOUND', 'Order not found.', 404); }
         $links = $tx->query('SELECT SOURCE_DOCUMENT_RECORD#, TARGET_DOCUMENT_RECORD# FROM ME_OE_SOURCE_LINKS WHERE CNY# = :company_id AND TARGET_DOCUMENT_RECORD# = :target_id',
@@ -290,9 +290,9 @@ final readonly class SalesFulfillment
         if ($sources === []) { throw new AppError('INVALID_STATE', 'Order Quote source is invalid.', 409); }
         $tx->query('SELECT RECORD# FROM ME_OE_DOCUMENTS WHERE CNY# = :company_id AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number FOR UPDATE',
             ['company_id' => $actor->companyId, 'document_type' => 'SALES_QUOTE', 'document_number' => $sources[0]['DOCUMENT_NUMBER']]);
-        $orders = $tx->query('SELECT D.* FROM ME_OE_DOCUMENTS D WHERE CNY# = :company_id AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number FOR UPDATE',
+        $orders = $tx->query("SELECT D.* FROM ME_OE_DOCUMENTS D WHERE CNY# = :company_id AND DOCUMENT_TYPE = :document_type AND DOCUMENT_NUMBER = :document_number AND IS_DELETED = 'N' FOR UPDATE",
             ['company_id' => $actor->companyId, 'document_type' => 'SALES_ORDER', 'document_number' => $number]);
-        if ($orders === []) { throw new AppError('NOT_FOUND', 'Order not found.', 404); }
+        if ($orders === [] || ($orders[0]['IS_DELETED'] ?? 'N') !== 'N') { throw new AppError('NOT_FOUND', 'Order not found.', 404); }
         $current = $tx->query('SELECT SOURCE_DOCUMENT_RECORD#, TARGET_DOCUMENT_RECORD# FROM ME_OE_SOURCE_LINKS WHERE CNY# = :company_id AND TARGET_DOCUMENT_RECORD# = :target_id',
             ['company_id' => $actor->companyId, 'target_id' => $orders[0]['RECORD#']]);
         if ($current === [] || (string) $current[0]['SOURCE_DOCUMENT_RECORD#'] !== (string) $links[0]['SOURCE_DOCUMENT_RECORD#']) {

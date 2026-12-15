@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace MiniErp\inventory;
 
+use MiniErp\logistics\SalesOrderProvider;
 use MiniErp\shared\AppError;
 use MiniErp\shared\database\Connection;
 use MiniErp\shared\database\DatabaseError;
@@ -20,6 +21,24 @@ final readonly class ReservationService
      * @param (\Closure(Actor, TransactionContext, int, int): int)|null $plannedQuantity
      */
     public function __construct(private Connection $connection, private ?\Closure $plannedQuantity = null) {}
+
+    /** Read-only deletion guard. Sales holds its Order/line locks; all reservation history stays intact. */
+    public function assertOrderDeletable(Actor $actor, TransactionContext $tx, int $salesOrderId): void
+    {
+        (new Authorization($this->connection))->requirePermission($actor, 'inventory.reservations', 'read');
+        if ($salesOrderId < 1 || $salesOrderId > 999999999999999) {
+            throw new AppError('VALIDATION_ERROR', 'Provide a valid Sales order ID.');
+        }
+        $rows = $tx->query('SELECT RESERVATION_ID, RESERVATION_STATUS FROM ME_INV_RESERVATION
+            WHERE COMPANY_ID = :company_id AND SALES_ORDER_ID = :sales_order_id
+            ORDER BY RESERVATION_ID FOR UPDATE',
+            ['company_id' => $actor->companyId, 'sales_order_id' => $salesOrderId]);
+        foreach ($rows as $row) {
+            if ($row['RESERVATION_STATUS'] !== 'RELEASED') {
+                throw new AppError('INVALID_STATE', 'Order deletion requires all Inventory reservations to be released.', 409);
+            }
+        }
+    }
 
     /**
      * Latest reservation snapshot for an original Sales line, including resubmission cycles.
@@ -251,7 +270,7 @@ final readonly class ReservationService
             if ($source === []) {
                 throw new AppError('NOT_FOUND', 'Original Sales line not found for this company and order.', 404);
             }
-            $claimLookup = \Closure::fromCallable([(new LogisticsClaimLookup()), 'getPlannedQuantity']);
+            $claimLookup = (new SalesOrderProvider($this->connection))->getPlannedQuantity(...);
         }
         [$row, $onHand, $reserved] = $this->lockReservation($actor, $tx, $reservationId, $salesOrderId, $salesLineId, $productId, $quantity);
         if ($row['RESERVATION_STATUS'] === 'RELEASED') {

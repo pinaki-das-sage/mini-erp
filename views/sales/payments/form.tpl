@@ -52,10 +52,11 @@
                 Payment date *
                 <input type="date"
                        name="payment_date"
-                       min="{$data.invoice.invoice_date}"
+                       min="{$data.businessDate}"
                        max="{$data.businessDate}"
                        value="{$data.payment.payment_date}"
                        required>
+                <small>Payment date must be today. Past and future dates are not allowed.</small>
             </label>
 
             <label>

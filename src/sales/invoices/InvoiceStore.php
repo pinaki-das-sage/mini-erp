@@ -17,12 +17,35 @@ final class InvoiceStore
         $rows = $tx->query("SELECT D.*, TO_CHAR(D.DOCUMENT_DATE, 'YYYY-MM-DD') AS SAVED_DATE,
             TO_CHAR(D.DUE_DATE, 'YYYY-MM-DD') AS SAVED_DUE_DATE
             FROM ME_OE_DOCUMENTS D WHERE D.CNY# = :company_id
-            AND D.DOCUMENT_NUMBER = :document_number AND D.DOCUMENT_TYPE = :document_type" . ($lock ? ' FOR UPDATE' : ''),
+            AND D.DOCUMENT_NUMBER = :document_number AND D.DOCUMENT_TYPE = :document_type
+            AND D.IS_DELETED = 'N'" . ($lock ? ' FOR UPDATE' : ''),
             ['company_id' => $actor->companyId, 'document_number' => $number, 'document_type' => $type]);
-        if ($rows === []) {
+        if ($rows === [] || ($rows[0]['IS_DELETED'] ?? 'N') !== 'N') {
             throw new AppError('NOT_FOUND', 'Document not found.', 404);
         }
         return $rows[0];
+    }
+
+    /** Discover without locking, then acquire Order -> Invoice like Order return-to-Draft. */
+    public function lockInvoiceWithSource(TransactionContext $tx, Actor $actor, string $number): array
+    {
+        $discovered = $this->header($tx, $actor, $number, 'SALES_INVOICE', false);
+        $source = $this->source($tx, $actor, $discovered['RECORD#']);
+        if ($source !== null) {
+            $order = $this->header($tx, $actor, $source['DOCUMENT_NUMBER'], 'SALES_ORDER');
+            if ((string) $order['RECORD#'] !== (string) $source['RECORD#']) {
+                throw new AppError('INVALID_STATE', 'Invoice Sales Order source has changed. Refresh and try again.', 409);
+            }
+        }
+        $header = $this->header($tx, $actor, $number);
+        $current = $this->source($tx, $actor, $header['RECORD#']);
+        if ((string) $header['RECORD#'] !== (string) $discovered['RECORD#']
+            || (string) ($current['RECORD#'] ?? '') !== (string) ($source['RECORD#'] ?? '')
+            || ($current['DOCUMENT_NUMBER'] ?? null) !== ($source['DOCUMENT_NUMBER'] ?? null)) {
+            // Do not follow a new source while holding the Invoice; retry in the correct lock order.
+            throw new AppError('INVALID_STATE', 'Invoice Sales Order source has changed. Refresh and try again.', 409);
+        }
+        return $header;
     }
 
     public function customer(TransactionContext $tx, Actor $actor, string|int $id, bool $active = false, bool $lock = false): array

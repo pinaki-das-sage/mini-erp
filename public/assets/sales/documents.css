@@ -12,6 +12,7 @@
 .sales-document .document-lines { min-width: 950px; }
 .sales-document .document-lines td { padding: .65rem .4rem; }
 .sales-document .document-lines input { min-width: 100px; }
+.sales-document .document-lines select { min-width: 180px; }
 .sales-document .document-lines td:nth-child(3) { width: 30%; }
 .sales-document .document-lines td:nth-child(1) { width: 2rem; }
 .sales-document .document-line-actions { display: flex; gap: .3rem; }

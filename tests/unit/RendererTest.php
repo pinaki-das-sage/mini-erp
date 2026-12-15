@@ -109,9 +109,14 @@ final class RendererTest extends TestCase
         ]);
         self::assertStringContainsString('All registered permissions.', $admin);
         self::assertStringNotContainsString('data-operation="permissions"', $admin);
-        foreach (['inventory', 'purchasing', 'logistics'] as $module) {
+        $intros = [
+            'inventory' => 'This is the inventory team',
+            'purchasing' => 'Purchase from active vendors',
+            'logistics' => 'Manage your fleet',
+        ];
+        foreach ($intros as $module => $intro) {
             $html = $renderer->render($module . '/index.tpl', 'Module', 'csrf', ['actor' => $actor, 'module' => $module]);
-            self::assertStringContainsString('This is the ' . $module . ' team', $html);
+            self::assertStringContainsString($intro, $html);
         }
     }
 

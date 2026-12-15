@@ -224,6 +224,27 @@ final class ApiFrameworkTest extends TestCase
         $api->register('GET', '/unsafe', '', '', static fn (): array => []);
     }
 
+    public function testResponsePreservesInvoiceVersionAndUnwrappedRoutes(): void
+    {
+        $db = $this->connection();
+        $api = new Api($db, Config::fromArray([]));
+        $api->register('GET', '/invoice-result', 'shared.note', 'read',
+            static fn (): array => ['invoice' => ['current_version' => 3]]);
+        $api->register('GET', '/versioned-result', 'shared.note', 'read',
+            static fn (): array => ['current_version' => 4, 'invoice' => ['current_version' => 3]]);
+        $api->register('GET', '/raw-result', 'shared.note', 'read',
+            static fn (): array => ['invoice' => ['current_version' => 3]], 200, false);
+        $token = (new TokenService($db))->login('user', 'fixture-password', 'LAB', '127.0.0.1')['access_token'];
+        $headers = ['authorization' => 'Bearer ' . $token];
+
+        $invoice = json_decode($api->handle('GET', '/api/v1/invoice-result', [], $headers)['body'], true);
+        self::assertSame(3, $invoice['current_version']);
+        $versioned = json_decode($api->handle('GET', '/api/v1/versioned-result', [], $headers)['body'], true);
+        self::assertSame(4, $versioned['current_version']);
+        $raw = json_decode($api->handle('GET', '/api/v1/raw-result', [], $headers)['body'], true);
+        self::assertSame(['invoice' => ['current_version' => 3]], $raw);
+    }
+
     public function testPaginationRejectsUnknownFieldsAndInvalidNumbers(): void
     {
         self::assertSame(['page' => 2, 'page_size' => 10, 'offset' => 10, 'filters' => ['sku' => 'A']],

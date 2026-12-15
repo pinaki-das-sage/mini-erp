@@ -1,3 +1,4 @@
+<div class="sales-customer-list">
 <div class="sales-customer-toolbar">
     <a href="{$data.salesUrl}">Back to Sales</a>
     {if $data.createUrl}<a class="button" href="{$data.createUrl}">New customer</a>{/if}
@@ -33,7 +34,14 @@
 </div>
 
 <div class="table-scroll">
-    <table>
+    <table class="sales-customer-table">
+        <colgroup>
+            <col class="customer-code-column">
+            <col>
+            <col class="customer-city-column">
+            <col class="customer-status-column">
+            <col class="customer-balance-column">
+        </colgroup>
         <thead>
             <tr>
                 <th scope="col">Customer code</th>
@@ -76,3 +84,4 @@
         <a rel="next" href="{$data.nextUrl}">Next &gt;</a>
     {/if}
 </nav>
+</div>

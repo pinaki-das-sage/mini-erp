@@ -92,9 +92,17 @@ final class SalesPagesTest extends TestCase
         $db = new CustomerMemoryConnection();
         $pages = new SalesPages($db, new WebPath('/training'), 'csrf');
         $base = '/modules/sales/customers';
-        self::assertSame(200, $pages->handle('GET', $base . '/new', $this->actor(), [], [])['status']);
+        $form = $pages->handle('GET', $base . '/new', $this->actor(), [], []);
+        self::assertSame(200, $form['status']);
+        self::assertStringContainsString('pattern="[0-9]{10}"', $form['body']);
+        self::assertStringContainsString('Digits are not allowed.', $form['body']);
+        self::assertStringContainsString('Exactly 10 digits, without spaces or punctuation.', $form['body']);
+        foreach (['email_address', 'phone_number'] as $field) {
+            self::assertMatchesRegularExpression('/<input\b[^>]*name="' . $field . '"[^>]*\brequired\b/s', $form['body']);
+        }
         $response = $pages->handle('POST', $base . '/new', $this->actor(), [
-            'csrf_token' => 'csrf', 'action_reference' => 'customer-create', 'customer_name' => '<Customer>',
+            'csrf_token' => 'csrf', 'action_reference' => 'customer-create', 'customer_name' => 'Customer', 'billing_address_line_2' => '<Suite>',
+            'email_address' => 'customer@example.com', 'phone_number' => '9876543210',
             'billing_address_line_1' => '12 Market Road', 'city' => 'Bengaluru', 'country' => 'India',
         ], []);
         self::assertSame(303, $response['status']);
@@ -104,9 +112,10 @@ final class SalesPagesTest extends TestCase
         ], []);
         self::assertSame(303, $response['status']);
         $html = $pages->handle('GET', $base . '/1', $this->actor(), [], [])['body'];
-        self::assertStringContainsString('&lt;Customer&gt;', $html);
+        self::assertStringContainsString('Customer', $html);
         self::assertStringContainsString('Updated contact', $html);
-        self::assertStringContainsString('&lt;Customer&gt;', $pages->handle('GET', $base, $this->actor(), [], [])['body']);
+        self::assertStringContainsString('&lt;Suite&gt;', $html);
+        self::assertStringContainsString('Customer', $pages->handle('GET', $base, $this->actor(), [], [])['body']);
     }
 
     public function testInvalidCsrfCannotWriteCustomersOrInvoices(): void
@@ -123,6 +132,39 @@ final class SalesPagesTest extends TestCase
         }
     }
 
+    public function testInvoiceAllowsTypedOrdersBeyondSuggestionsAndRetainsRejectedInput(): void
+    {
+        $memory = new InvoiceMemoryConnection();
+        for ($id = 100; $id <= 201; $id++) {
+            $memory->documents[$id] = $memory->document($id, 'SO-' . str_pad((string) $id, 15, '0', STR_PAD_LEFT), 'SALES_ORDER', 'SUBMITTED');
+        }
+        $number = 'SO-000000000000201';
+        $memory->lines[3001] = $memory->line(3001, 201, 1, 163, 'Typed Order item', '3', '2.50');
+        $db = $this->invoiceConnection($memory);
+        $pages = new InvoicePages($db, new WebPath('/training'), 'csrf', static fn (): string => '2026-11-25');
+        $base = '/modules/sales/invoices';
+        $html = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
+        self::assertStringNotContainsString('<option value="' . $number . '"', $html);
+        self::assertStringContainsString('You can type another Order number', $html);
+        $created = $pages->handle('POST', $base . '/new', $this->actor(), [
+            'csrf_token' => 'csrf', 'action_reference' => 'typed-order-create', 'source_order_number' => $number,
+        ], []);
+        self::assertSame(303, $created['status']);
+        $invoice = (new InvoiceService($db))->get($this->actor(), basename($created['headers']['Location']));
+        self::assertSame($number, $invoice['source_order_number']);
+        self::assertSame('7.50', $invoice['document_total']);
+        $rejected = $pages->handle('POST', $base . '/new', $this->actor(), [
+            'csrf_token' => 'csrf', 'action_reference' => 'typed-order-duplicate', 'source_order_number' => $number,
+        ], []);
+        self::assertSame(409, $rejected['status']);
+        self::assertStringContainsString('value="' . $number . '" placeholder=', $rejected['body']);
+
+        $memory->documents = [];
+        $html = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
+        self::assertStringContainsString('No Order suggestions are available. You can still enter a Submitted Order number.', $html);
+        self::assertStringContainsString('name="source_order_number"', $html);
+    }
+
     public function testInvoiceCreatesFromOrderAndEditsOnlyHeader(): void
     {
         $memory = new InvoiceMemoryConnection();
@@ -132,12 +174,19 @@ final class SalesPagesTest extends TestCase
         $base = '/modules/sales/invoices';
         $html = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
         self::assertStringContainsString('name="source_order_number"', $html);
+        self::assertMatchesRegularExpression('/<input\b[^>]*name="source_order_number"[^>]*required/s', $html);
+        self::assertStringContainsString('<option value="SO-1"', $html);
+        self::assertStringContainsString('list="invoice-order-options"', $html);
+        self::assertStringContainsString('<datalist id="invoice-order-options">', $html);
         self::assertStringNotContainsString('name="customer_code"', $html);
         $response = $pages->handle('POST', $base . '/new', $this->actor(), [
             'csrf_token' => 'csrf', 'action_reference' => 'invoice-create', 'source_order_number' => 'SO-1',
         ], []);
         self::assertSame(303, $response['status']);
         $number = basename($response['headers']['Location']);
+        $newForm = $pages->handle('GET', $base . '/new', $this->actor(), [], [])['body'];
+        self::assertStringNotContainsString('<option value="SO-1"', $newForm);
+        self::assertStringContainsString('No Order suggestions are available. You can still enter a Submitted Order number.', $newForm);
         $html = $pages->handle('GET', $base . '/' . $number . '/edit', $this->actor(), [], [])['body'];
         self::assertStringContainsString('&lt;Product&gt;', $html);
         self::assertStringContainsString('name="expected_version" value="1"', $html);
@@ -165,6 +214,27 @@ final class SalesPagesTest extends TestCase
         $detail = $pages->handle('GET', $base . '/' . $number, $this->actor(), [], [])['body'];
         self::assertStringContainsString('/training/modules/sales/payments/history?invoice_number=' . $number, $detail);
         self::assertStringNotContainsString('/modules/sales/payments/new?invoice_number=', $detail);
+    }
+
+    public function testInvoiceSourceDropdownExcludesDraftProgressClosedAndForeignOrders(): void
+    {
+        $memory = new InvoiceMemoryConnection();
+        $this->source($memory);
+        foreach (['DRAFT', 'IN_PROGRESS', 'CLOSED'] as $index => $status) {
+            $id = 200 + $index;
+            $memory->documents[$id] = $memory->document($id, 'SO-' . $status, 'SALES_ORDER', $status);
+        }
+        $memory->documents[300] = [...$memory->document(300, 'SO-FOREIGN', 'SALES_ORDER', 'SUBMITTED'), 'CNY#' => 8];
+        $pages = new InvoicePages($this->invoiceConnection($memory), new WebPath(), 'csrf');
+        $html = $pages->handle('GET', '/modules/sales/invoices/new', $this->actor(), [], [])['body'];
+        self::assertStringContainsString('<option value="SO-1"', $html);
+        foreach (['DRAFT', 'IN_PROGRESS', 'CLOSED', 'FOREIGN'] as $excluded) {
+            self::assertStringNotContainsString('<option value="SO-' . $excluded . '"', $html);
+        }
+        $retry = $pages->handle('POST', '/modules/sales/invoices/new', $this->actor(),
+            ['csrf_token' => 'csrf', 'action_reference' => 'invalid reference', 'source_order_number' => 'SO-1'], []);
+        self::assertSame(400, $retry['status']);
+        self::assertStringContainsString('value="SO-1" placeholder=', $retry['body']);
     }
 
     public function testInvoicePaymentLinksRespectStatusPermissionsAndOutstandingBalance(): void

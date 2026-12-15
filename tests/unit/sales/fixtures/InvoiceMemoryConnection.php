@@ -28,6 +28,8 @@ final class InvoiceMemoryConnection implements Connection
     public bool $failBalance = false;
     public bool $failVersion = false;
     public array $lockedInvoices = [];
+    public array $documentLocks = [];
+    public ?\Closure $beforeDocumentLock = null;
     public bool $failAudit = false;
     public int $failLine = 0;
     private int $nextHeader = 1;
@@ -40,6 +42,7 @@ final class InvoiceMemoryConnection implements Connection
         if ($this->saved !== null) { throw new \LogicException('Nested transaction.'); }
         $this->saved = [$this->documents, $this->lines, $this->links, $this->actions, $this->audit, $this->customers, $this->payments];
         $this->lockedInvoices = [];
+        $this->documentLocks = [];
         $this->insertedLines = 0;
     }
     public function commit(): void { $this->saved = null; }
@@ -98,7 +101,27 @@ final class InvoiceMemoryConnection implements Connection
             return $row === null ? [] : [$row];
         }
         if (str_contains($sql, 'AS ORDER_NUMBER') && str_contains($sql, 'NOT EXISTS')) {
-            return [];
+            $rows = [];
+            foreach ($this->documents as $document) {
+                if ($document['CNY#'] !== $company || $document['DOCUMENT_TYPE'] !== 'SALES_ORDER'
+                    || $document['STATUS'] !== 'SUBMITTED' || ($document['IS_DELETED'] ?? 'N') !== 'N') { continue; }
+                $claimed = array_filter($this->links, static fn (array $link): bool =>
+                    $link['CNY#'] === $company && (string) $link['SOURCE_DOCUMENT_RECORD#'] === (string) $document['RECORD#']);
+                if ($claimed !== []) { continue; }
+                $customer = $this->customers[$document['CUSTOMER_RECORD#']] ?? null;
+                if ($customer === null || $customer['CNY#'] !== $company) { continue; }
+                $total = 0;
+                foreach ($this->lines as $line) {
+                    if ($line['CNY#'] === $company && $line['DOCUMENT_RECORD#'] === $document['RECORD#']) {
+                        $total = InvoiceMoney::add($total, InvoiceMoney::line($line['SAVED_QUANTITY'], $line['SAVED_PRICE'])['cents']);
+                    }
+                }
+                $rows[] = [...$document, 'ORDER_NUMBER' => $document['DOCUMENT_NUMBER'],
+                    'CUSTOMER_CODE' => $customer['CUSTOMER_CODE'], 'CUSTOMER_NAME' => $customer['CUSTOMER_NAME'] ?? 'Test customer',
+                    'ORDER_DATE' => $document['SAVED_DATE'], 'DOCUMENT_TOTAL' => InvoiceMoney::format($total)];
+            }
+            usort($rows, static fn (array $a, array $b): int => [$a['ORDER_DATE'], $a['ORDER_NUMBER']] <=> [$b['ORDER_DATE'], $b['ORDER_NUMBER']]);
+            return array_slice($rows, $p['offset_rows'], $p['limit_rows']);
         }
         if (str_contains($sql, 'WITH LINE_TOTALS')) {
             $rows = [];
@@ -137,9 +160,16 @@ final class InvoiceMemoryConnection implements Connection
         if (str_contains($sql, 'FROM ME_OE_DOCUMENTS D WHERE')) {
             self::requireLock($sql);
             $rows = array_values(array_filter($this->documents, static fn ($r) => $r['CNY#'] === $company
-                && $r['DOCUMENT_NUMBER'] === $p['document_number'] && $r['DOCUMENT_TYPE'] === $p['document_type']));
+                && $r['DOCUMENT_NUMBER'] === $p['document_number'] && $r['DOCUMENT_TYPE'] === $p['document_type']
+                && (!str_contains($sql, "IS_DELETED = 'N'") || ($r['IS_DELETED'] ?? 'N') === 'N')));
             if (str_contains($sql, 'FOR UPDATE')) {
-                foreach ($rows as $row) { $this->lockedInvoices[] = (int) $row['RECORD#']; }
+                foreach ($rows as $row) {
+                    if ($this->beforeDocumentLock !== null) {
+                        ($this->beforeDocumentLock)($row);
+                    }
+                    $this->documentLocks[] = ['type' => $row['DOCUMENT_TYPE'], 'id' => (int) $row['RECORD#']];
+                    $this->lockedInvoices[] = (int) $row['RECORD#'];
+                }
             }
             return $rows;
         }

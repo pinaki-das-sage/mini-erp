@@ -19,4 +19,7 @@ interface OrderInventory
 
     /** Release all reservations or throw, preserving the entire action on failure. */
     public function release(TransactionContext $tx, Actor $actor, string $orderId): void;
+
+    /** No current/consumed reservations may remain; released history is retained unchanged. */
+    public function assertDeletable(TransactionContext $tx, Actor $actor, string $orderId): void;
 }

@@ -92,6 +92,7 @@ final class PaymentPagesTest extends TestCase
         );
 
         self::assertSame(200, $response['status']);
+        self::assertMatchesRegularExpression('/name="payment_date"\s+min="2026-11-26"\s+max="2026-11-26"/s', $response['body']);
         self::assertStringContainsString(
             '/training/modules/sales/payments/new?invoice_number=',
             $response['body'],
@@ -155,6 +156,9 @@ final class PaymentPagesTest extends TestCase
         );
 
         self::assertSame($expectedStatus, $response['status']);
+        if (($changes['payment_date'] ?? '') === '2026-11-25') {
+            self::assertStringContainsString('Payment Date cannot be earlier than today.', $response['body']);
+        }
         self::assertCount(0, $db->payments);
         self::assertSame('20.50', $db->customers[1]['BALANCE']);
     }
@@ -167,6 +171,7 @@ final class PaymentPagesTest extends TestCase
             'precision' => [['payment_amount' => '1.001'], 400],
             'future date' => [['payment_date' => '2026-11-27'], 400],
             'early date' => [['payment_date' => '2026-11-23'], 400],
+            'yesterday' => [['payment_date' => '2026-11-25'], 400],
             'stale version' => [['expected_version' => '1'], 409],
             'invalid version' => [['expected_version' => 'abc'], 400],
         ];

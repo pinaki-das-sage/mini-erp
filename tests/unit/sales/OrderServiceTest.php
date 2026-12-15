@@ -41,6 +41,12 @@ final class OrderServiceTest extends TestCase
                     if ($index === 1 && $this->db->failReserve) { throw new AppError('INSUFFICIENT_STOCK', 'Insufficient stock.', 409); }
                 }
             }
+            public function assertDeletable(TransactionContext $tx, Actor $actor, string $orderId): void
+            {
+                foreach ($this->db->reservations as $key => $_) {
+                    if (str_starts_with($key, $orderId . ':')) { throw new AppError('INVALID_STATE', 'Reservations are not released.', 409); }
+                }
+            }
             public function release(TransactionContext $tx, Actor $actor, string $orderId): void
             {
                 $this->db->reservations = [];
@@ -141,7 +147,7 @@ final class OrderServiceTest extends TestCase
         self::assertNull($saved['requested_delivery_date']);
     }
 
-    public function testEditRetainsLineIdsAndDeleteReleasesQuoteClaim(): void
+    public function testEditRetainsLineIdsAndSoftDeleteRetainsQuoteClaim(): void
     {
         $db = new OrderMemoryConnection(); $service = $this->service($db);
         $saved = $service->create($this->actor(), $this->input()); $number = $saved['order_number'];
@@ -156,9 +162,28 @@ final class OrderServiceTest extends TestCase
         $this->reject(fn () => $service->update($this->actor(), $number, [...$edit, 'expected_version' => 2,
             'lines' => [[...$lines[0], 'line_id' => '999'], $lines[1]]]), 'VALIDATION_ERROR');
         $deleted = $service->action($this->actor(), $number, 'delete', ['expected_version' => 2, 'action_reference' => 'delete-order']);
-        self::assertTrue($deleted['deleted']); self::assertSame([], $db->links);
+        self::assertTrue($deleted['deleted']); self::assertCount(1, $db->links);
+        self::assertSame('Y', $db->documents[11]['IS_DELETED']);
+        self::assertSame(3, $db->documents[11]['VERSION']);
+        self::assertCount(4, $db->lines); // Quote and Order lines remain available to history.
+        $this->reject(fn () => $service->get($this->actor(), $number), 'NOT_FOUND');
+        self::assertSame([], $service->list($this->actor())['items']);
         self::assertSame($deleted, $service->action($this->actor(), $number, 'delete', ['expected_version' => 2, 'action_reference' => 'delete-order']));
-        self::assertNotSame($number, $service->create($this->actor(), $this->input())['order_number']);
+        $this->reject(fn () => $service->create($this->actor(), $this->input()), 'INVALID_STATE');
+    }
+
+    public function testDeletionNeedsInventoryVerificationAndPreservesTheDraftOnFailure(): void
+    {
+        $db = new OrderMemoryConnection(); $service = $this->service($db, false);
+        $saved = $service->create($this->actor(), $this->input());
+        $before = [$db->documents, $db->lines, $db->links, $db->actions];
+        $this->reject(fn () => $service->action($this->actor(), $saved['order_number'], 'delete',
+            ['expected_version' => 1]), 'INVENTORY_UNAVAILABLE');
+        self::assertSame($before, [$db->documents, $db->lines, $db->links, $db->actions]);
+        $db->grants = ['sales.orders:read'];
+        $this->reject(fn () => $service->action($this->actor(7, false), $saved['order_number'], 'delete',
+            ['expected_version' => 1]), 'FORBIDDEN');
+        self::assertSame('Draft', $service->get($this->actor(), $saved['order_number'])['status']);
     }
 
     public function testSubmitRollbackReplayReturnAndNoInvoiceOnSubmit(): void
@@ -423,7 +448,8 @@ final class OrderMemoryConnection implements Connection
             $rows = array_values(array_filter($this->documents, fn ($r) => $r['CNY#'] === $p['company_id'] &&
                 (!isset($p['document_number']) || $r['DOCUMENT_NUMBER'] === $p['document_number']) &&
                 (!isset($p['id']) || $r['RECORD#'] == $p['id']) && (!isset($p['document_type']) || $r['DOCUMENT_TYPE'] === $p['document_type']) &&
-                (!isset($p['status']) || $r['STATUS'] === $p['status'])));
+                (!isset($p['status']) || $r['STATUS'] === $p['status']) &&
+                (!str_contains($sql, "IS_DELETED = 'N'") || ($r['IS_DELETED'] ?? 'N') === 'N')));
             if (str_contains($sql, 'NOT EXISTS')) { $rows = array_values(array_filter($rows, fn ($r) => !array_filter($this->links, fn ($l) => $l['SOURCE_DOCUMENT_RECORD#'] === $r['RECORD#']))); }
             if (str_contains($sql, "QS.DOCUMENT_TYPE = 'SALES_QUOTE'")) {
                 $rows = array_values(array_filter($rows, function (array $row): bool {
@@ -461,7 +487,8 @@ final class OrderMemoryConnection implements Connection
                 'DUE_DATE_TEXT' => $p['due_date'] ?? null, 'SHIPPING_ADDRESS' => $p['shipping_address'], 'PAYMENT_TERMS' => $p['payment_terms'], 'CUSTOMER_PO_NUMBER' => $p['customer_po_number'] ?? '', 'NOTES' => $p['notes'], 'STATUS' => 'DRAFT', 'VERSION' => 1];
         } elseif (str_starts_with($sql, 'UPDATE ME_OE_DOCUMENTS')) {
             $r = &$this->documents[$p['id']]; $r['VERSION']++;
-            if (isset($p['status'])) { $r['STATUS'] = $p['status']; }
+            if (str_contains($sql, "SET IS_DELETED = 'Y'")) { $r['IS_DELETED'] = 'Y'; $r['DELETED_AT'] = 'deleted'; }
+            elseif (isset($p['status'])) { $r['STATUS'] = $p['status']; }
             else { $r['DATE_TEXT'] = $p['order_date']; $r['DELIVERY_DATE_TEXT'] = $p['requested_delivery_date']; $r['NOTES'] = $p['notes']; $r['CUSTOMER_PO_NUMBER'] = $p['customer_po_number']; }
         } elseif (str_starts_with($sql, 'UPDATE ME_OE_DOCUMENT_LINES') && isset($p['shift'])) {
             foreach ($this->lines as &$line) { if ($line['CNY#'] === $p['company_id'] && $line['DOCUMENT_RECORD#'] == $p['id']) { $line['LINE_NUMBER'] += $p['shift']; } }

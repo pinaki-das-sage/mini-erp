@@ -49,7 +49,7 @@ final readonly class InvoiceService
         $permissions->requireDocument($actor, 'order', 'read');
         $page = Api::pagination($query, ['customer_code', 'warehouse_id', 'from_date', 'to_date']);
         $binds = ['company_id' => $actor->companyId, 'offset_rows' => $page['offset'], 'limit_rows' => $page['page_size']];
-        $where = ["D.CNY# = :company_id", "D.DOCUMENT_TYPE = 'SALES_ORDER'", "D.STATUS = 'SUBMITTED'",
+        $where = ["D.CNY# = :company_id", "D.DOCUMENT_TYPE = 'SALES_ORDER'", "D.IS_DELETED = 'N'", "D.STATUS = 'SUBMITTED'",
             'NOT EXISTS (SELECT 1 FROM ME_OE_SOURCE_LINKS S WHERE S.CNY# = D.CNY# AND S.SOURCE_DOCUMENT_RECORD# = D.RECORD#)'];
         foreach (['customer_code' => 'C.CUSTOMER_CODE', 'warehouse_id' => 'D.WAREHOUSE_ID'] as $field => $column) {
             if (isset($page['filters'][$field])) {

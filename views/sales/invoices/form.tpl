@@ -12,13 +12,16 @@
                 Submitted Order number *
                 <input type="text" name="source_order_number" maxlength="20" required
                        pattern="[A-Za-z0-9_-]{ldelim}1,20{rdelim}" list="invoice-order-options"
-                       value="{$data.invoice.source_order_number}" placeholder="SO-000000000000001">
+                       value="{$data.invoice.source_order_number}" placeholder="SO-000000000000001"
+                       aria-describedby="invoice-order-help">
             </label>
             <datalist id="invoice-order-options">
                 {foreach $data.orders as $order}
                     <option value="{$order.order_number}">{$order.customer_name} - {$order.document_total}</option>
                 {/foreach}
             </datalist>
+            {if !$data.orders}<p>No Order suggestions are available. You can still enter a Submitted Order number.</p>{/if}
+            <small id="invoice-order-help">Suggestions show up to 100 unused Submitted Orders. You can type another Order number; it must also be Submitted and not already linked to an Invoice.</small>
             <p>The Customer, items, quantities, prices and payment terms come from the Order.</p>
         {else}
             <input type="hidden" name="expected_version" value="{$data.expectedVersion}">

@@ -117,9 +117,10 @@ final readonly class OrderInvoiceService
     private function header(TransactionContext $tx, Actor $actor, string $id, string $type, bool $lock = true): array
     {
         $rows = $tx->query("SELECT D.*, TO_CHAR(DOCUMENT_DATE, 'YYYY-MM-DD') AS DATE_TEXT FROM ME_OE_DOCUMENTS D
-            WHERE CNY# = :company_id AND RECORD# = :id AND DOCUMENT_TYPE = :document_type" . ($lock ? ' FOR UPDATE' : ''),
+            WHERE CNY# = :company_id AND RECORD# = :id AND DOCUMENT_TYPE = :document_type
+              AND IS_DELETED = 'N'" . ($lock ? ' FOR UPDATE' : ''),
             ['company_id' => $actor->companyId, 'id' => $id, 'document_type' => $type]);
-        if (count($rows) !== 1) { throw new AppError('INVALID_STATE', 'Order or linked Invoice is unavailable.', 409); }
+        if (count($rows) !== 1 || ($rows[0]['IS_DELETED'] ?? 'N') !== 'N') { throw new AppError('INVALID_STATE', 'Order or linked Invoice is unavailable.', 409); }
         return $rows[0];
     }
 

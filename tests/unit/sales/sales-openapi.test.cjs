@@ -71,6 +71,43 @@ test('Customer contract matches the updated backend without changing login compa
   assert(spec.paths['/sales/customers/{id}/update']);
 });
 
+test('Customer writes require both contacts and document pair-based duplicate validation', () => {
+  const create = schemas.CustomerCreateRequest;
+  const update = schemas.CustomerUpdateRequest;
+  const example = operation('/sales/customers').requestBody.content['application/json'].example;
+  for (const field of ['email_address', 'phone_number']) {
+    assert(create.required.includes(field));
+    assert(example[field]);
+    assert(!(update.required || []).includes(field), 'Partial updates can retain saved contacts.');
+    const ref = create.allOf[1].properties[field].$ref;
+    assert.equal(update.allOf[1].properties[field].$ref, ref);
+    assert.equal(schemas[ref.split('/').at(-1)].minLength, field === 'phone_number' ? 10 : 1);
+  }
+  assert.equal(schemas.CustomerEmailInput.format, 'email');
+  const phone = new RegExp(schemas.CustomerPhoneInput.pattern);
+  assert(phone.test('9876543210'));
+  assert(phone.test('0123456789'));
+  assert.equal(schemas.CustomerPhoneInput.maxLength, 10);
+  for (const invalid of ['', '   ', '+ ()--', '123abc', '848474', '123456789', '12345678901', '+9876543210', '98765 43210', '98765-43210', '(9876543210)', ' 9876543210', '9876543210 ', '9876543210\n', '??????????']) assert(!phone.test(invalid));
+  assert.match(create.description, /both contacts match the same existing Customer/);
+  assert.match(update.description, /exclude the current Customer/);
+  assert.match(spec.components.responses.CustomerQuoteError.description,
+    /A customer with this email address and phone number already exists\./);
+});
+
+test('Customer name and contact input schemas match the agreed name rules', () => {
+  const name = new RegExp(schemas.CustomerNameInput.pattern, 'u');
+  const contact = new RegExp(schemas.CustomerContactNameInput.pattern, 'u');
+  for (const value of ['Anne-Marie', "Alex O'Connor", 'José O’Connor', 'Example Traders', 'अनिता']) assert(name.test(value));
+  for (const value of ['0105', '123-456', '   ', '3M', '7 Eleven', 'Customer@Home', '---', 'Alex\n']) assert(!name.test(value));
+  for (const value of ['', 'Alex', 'Anne-Marie', "Alex O'Connor", 'José O’Connor', 'अनिता राव']) assert(contact.test(value));
+  for (const value of ['Alex2', '123', 'Alex@Home', '---', 'Alex\n']) assert(!contact.test(value));
+  for (const schema of [schemas.CustomerCreateRequest, schemas.CustomerUpdateRequest]) {
+    assert.equal(schema.allOf[1].properties.customer_name.$ref, '#/components/schemas/CustomerNameInput');
+    assert.equal(schema.allOf[1].properties.contact_name.$ref, '#/components/schemas/CustomerContactNameInput');
+  }
+});
+
 test('Quote contract matches optional retry keys, workflow grants and joined Customer name', () => {
   for (const name of ['QuoteCreateRequest', 'QuoteUpdateRequest', 'QuoteActionRequest']) {
     assert(!schemas[name].required.includes('action_reference'));
@@ -88,14 +125,17 @@ test('Quote contract matches optional retry keys, workflow grants and joined Cus
 
 test('login and component schemas use valid JSON Schema types', () => {
   const types = new Set(['array', 'boolean', 'integer', 'null', 'number', 'object', 'string']);
-  function visit(node) {
+  function visit(node, schemaMap = false) {
     if (!node || typeof node !== 'object') return;
-    if (node.type) for (const type of [].concat(node.type)) assert(types.has(type), `Invalid schema type: ${type}`);
-    for (const [key, value] of Object.entries(node)) if (!key.startsWith('x-')) visit(value);
+    // A property can itself be named "type" (for example Inventory StockMovement).
+    if (!schemaMap && node.type) for (const type of [].concat(node.type)) assert(types.has(type), `Invalid schema type: ${type}`);
+    for (const [key, value] of Object.entries(node)) if (!key.startsWith('x-')) {
+      visit(value, ['properties', 'patternProperties', '$defs', 'definitions'].includes(key));
+    }
   }
   const login = operation('/auth/login').requestBody.content['application/json'].schema;
   visit(login);
-  visit(schemas);
+  visit(schemas, true);
   assert.equal(login.properties.username.type, 'string');
   assert.equal(login.properties.password.type, 'string');
 });
@@ -178,7 +218,7 @@ test('whole-number quantities match the line migration and preserve valid Quote 
   const quantity = new RegExp(schemas.SalesQuantity.pattern);
   for (const value of ['1', '12', '999999999']) assert(quantity.test(value), value);
   for (const value of ['0', '-1', '1.25', '1.000', '1e3', '1000000000', ' 1 ']) assert(!quantity.test(value), value);
-  const migration = fs.readFileSync(path.join(root, 'database/migrations/sales/006_oe_document_lines.php'), 'utf8');
+  const migration = fs.readFileSync(path.join(root, 'database/migrations/004-sales/006_oe_document_lines.php'), 'utf8');
   assert.match(migration, /QUANTITY = TRUNC\(QUANTITY\)/);
   assert(schemas.QuoteFields.properties.requested_delivery_date);
 });
@@ -302,4 +342,16 @@ test('lifecycle endpoints retain success and reservation error responses', () =>
   assert(submit.responses['409']);
   assert(submit.responses['503']);
   assert.match(operation('/sales/orders/{order_number}/delete').summary, /Draft/);
+});
+
+test('Order soft deletion preserves its API contract and documents retained history', () => {
+  const deletion = operation('/sales/orders/{order_number}/delete');
+  assert.match(deletion.summary, /Soft-delete/);
+  assert.match(deletion['x-integration-status'], /released reservation history/);
+  assert.match(spec.components.responses.OrderDeleted.description, /Quote link retained/);
+  const body = deletion.requestBody.content['application/json'].schema;
+  assert.deepEqual(body.required, ['expected_version']);
+  assert.equal(body.properties.IS_DELETED, undefined);
+  assert.equal(schemas.DatabaseSalesDocumentRow['x-database-columns'].IS_DELETED.default, 'N');
+  assert(schemas.DatabaseSalesDocumentRow.properties.DELETED_AT.type.includes('null'));
 });

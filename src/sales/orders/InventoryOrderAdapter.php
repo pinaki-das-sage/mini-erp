@@ -68,6 +68,11 @@ final readonly class InventoryOrderAdapter implements OrderInventory
         }
     }
 
+    public function assertDeletable(TransactionContext $tx, Actor $actor, string $orderId): void
+    {
+        $this->reservations->assertOrderDeletable($actor, $tx, $this->orderId($orderId));
+    }
+
     private function orderId(string $id): int
     {
         if (!preg_match('/\A[1-9][0-9]{0,14}\z/D', $id)) { throw new AppError('VALIDATION_ERROR', 'Provide the saved numeric Order record ID.'); }
