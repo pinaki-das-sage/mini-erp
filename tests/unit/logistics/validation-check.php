@@ -25,7 +25,28 @@ check($v->validateCreate([...$vehicle,'registration_number'=>str_repeat('A',40)]
 check($v->validateCreate([...$vehicle,'registration_number'=>' ka-01 ab1008 '])['registration_number']==='KA-01 AB1008','uppercase and supported separators');
 $today=BusinessDate::today();$date=new DateTimeImmutable($today);$yesterday=$date->modify('-1 day')->format('Y-m-d');$tomorrow=$date->modify('+1 day')->format('Y-m-d');$future=$date->modify('+10 days')->format('Y-m-d');
 $driver=['driver_code'=>'D01','first_name'=>'A','last_name'=>'B','licence_number'=>'LIC01','licence_expiry'=>$tomorrow];$dv=new DriverValidator();
-foreach(['validateCreate','validateUpdate'] as $method){rejects(fn()=>$dv->$method([...$driver,'licence_expiry'=>$yesterday]),'VALIDATION_ERROR');rejects(fn()=>$dv->$method([...$driver,'licence_expiry'=>'2026-02-30']),'VALIDATION_ERROR');foreach(['123456789','+1 (234) 567-89','---','12345abc67890'] as $phone)rejects(fn()=>$dv->$method([...$driver,'phone'=>$phone]),'VALIDATION_ERROR');foreach([null,'','9876543210','+91 98765 43210'] as $phone)check($dv->$method([...$driver,'phone'=>$phone])['phone']===$phone || $phone==='','Optional/valid phone');check($dv->$method([...$driver,'licence_expiry'=>$today])['licence_expiry']===$today,'Licence valid today');}
+// Phone remains optional; when supplied, both create and update require exactly ten ASCII digits.
+foreach (['validateCreate', 'validateUpdate'] as $method) {
+    rejects(fn() => $dv->$method([...$driver, 'licence_expiry' => $yesterday]), 'VALIDATION_ERROR');
+    rejects(fn() => $dv->$method([...$driver, 'licence_expiry' => '2026-02-30']), 'VALIDATION_ERROR');
+    foreach (['123456789', '12345678901', '+919876543210', '+91 98765 43210',
+        '98765 43210', '98765-43210', 'abcdefghij', '12345abc67890',
+        ' 9876543210', '9876543210 ', "9876543210\n", '??????????',
+        '---', '          ', 9876543210] as $phone) {
+        rejects(fn() => $dv->$method([...$driver, 'phone' => $phone]), 'VALIDATION_ERROR');
+    }
+    foreach ([null, '', '9876543210', '0123456789'] as $phone) {
+        $result = $dv->$method([...$driver, 'phone' => $phone]);
+        check($result['phone'] === ($phone === '' ? null : $phone), 'Optional or exact ten-digit phone');
+    }
+    check($dv->$method([...$driver, 'licence_expiry' => $today])['licence_expiry'] === $today, 'Expiry today accepted');
+    check($dv->$method([...$driver, 'licence_expiry' => $tomorrow])['licence_expiry'] === $tomorrow, 'Future expiry accepted');
+}
+// The registration limit is defined by the existing Oracle schema, not by a new rule.
+$vehicleSchema = file_get_contents(dirname(__DIR__, 3) . '/database/migrations/005-logistics/001_log_vehicles.php');
+check(preg_match('/REGISTRATION_NUMBER\s+VARCHAR2\(40\)/', $vehicleSchema) === 1, 'Registration schema limit is 40');
+check($v->validateUpdate(['registration_number' => str_repeat('A', 40)])['REGISTRATION_NUMBER'] === str_repeat('A', 40), 'Update accepts registration at schema maximum');
+
 final class Memory implements Connection {
  public array $queries=[];public array $events=[];public string $expiry='';public bool $active=false;public bool $locked=false;public int $writes=0;
  public array $vehicles=[['COMPANY_ID'=>7,'ID'=>1,'VEHICLE_CODE'=>1,'REGISTRATION_NUMBER'=>'KA-01-AB-1008','DESCRIPTION'=>null,'CAPACITY'=>'300','ISACTIVE'=>'T'],['COMPANY_ID'=>7,'ID'=>2,'VEHICLE_CODE'=>2,'REGISTRATION_NUMBER'=>'KA02AB1008','DESCRIPTION'=>null,'CAPACITY'=>'300','ISACTIVE'=>'T']];
@@ -67,4 +88,25 @@ foreach([[$yesterday,$yesterday,false],[$yesterday,$tomorrow,false],[$today,$tod
 $service=new TripService($c);$method=new ReflectionMethod($service,'assertResourcesAvailable');$method->setAccessible(true);$tx=new TransactionContext($c);
 $c->expiry=$yesterday;rejects(fn()=>$method->invoke($service,$tx,7,1,1,$yesterday),'INVALID_STATE');$c->expiry=$tomorrow;$method->invoke($service,$tx,7,1,1,$tomorrow);check(true,'Equal departure/expiry accepted by resource validation');rejects(fn()=>$method->invoke($service,$tx,7,1,1,$future),'INVALID_STATE');
 $validator=new MiniErp\logistics\trip\TripValidator();check($validator->departureDate($tomorrow.'T23:59:59-11:00')===$tomorrow,'Departure date retains supplied timezone');
+// Midnight and end-of-day departures use their supplied calendar date, not a UTC-converted date.
+foreach ([$tomorrow . 'T00:00:00+14:00', $tomorrow . 'T23:59:59.999999-12:00', $tomorrow . 'T00:00:00Z'] as $departure) {
+    $data = $validator->validateCreate(['order_number' => 'SO-1', 'trip_code' => 1,
+        'vehicle_id' => 1, 'driver_id' => 1, 'planned_departure_at' => $departure]);
+    $calendarDate = $validator->normalizedDepartureDate($data['planned_departure_at']);
+    check($calendarDate === $tomorrow, 'Create/update retain departure calendar date');
+    check($validator->departureDate($departure) === $tomorrow, 'Dispatch retains departure calendar date');
+    $c->expiry = $tomorrow;
+    check($tr->driverLicenceValidForDate(7, 1, $calendarDate), 'Expiry equal to departure calendar date accepted');
+    check($dr->findEligible(7, 0, 100, $calendarDate) !== [], 'Picker accepts same-day licence');
+    $c->expiry = $today;
+    check(!$tr->driverLicenceValidForDate(7, 1, $calendarDate), 'Expiry one day before departure rejected');
+}
+$serverZone = date_default_timezone_get();
+try {
+    date_default_timezone_set('Pacific/Honolulu');
+    check($dv->validateUpdate([...$driver, 'licence_expiry' => BusinessDate::today()])['licence_expiry'] === BusinessDate::today(), 'Expiry validation uses business date independently of server timezone');
+} finally {
+    date_default_timezone_set($serverZone);
+}
+
 echo "Passed $checks focused checks. No live database writes.\n";

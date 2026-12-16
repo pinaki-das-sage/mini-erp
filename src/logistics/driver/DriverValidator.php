@@ -117,19 +117,9 @@ class DriverValidator
             throw new \InvalidArgumentException('Phone must be a string.');
         }
 
-        $value = trim($value);
-
-        if (strlen($value) > 30) {
-            throw new \InvalidArgumentException('Phone must not exceed 30 characters.');
-        }
-
-        if (!preg_match('/^[0-9+\-()\s]+$/', $value)) {
-            throw new \InvalidArgumentException('Phone contains invalid characters.');
-        }
-
-        // Formatting and a country prefix are allowed, but punctuation is not a digit.
-        if (strlen(preg_replace('/[^0-9]/', '', $value)) < 10) {
-            throw new \InvalidArgumentException('Phone must contain at least 10 digits.');
+        // Validate the supplied value without trimming or stripping non-numeric characters.
+        if (!preg_match('/\A[0-9]{10}\z/', $value)) {
+            throw new \InvalidArgumentException('Phone must contain exactly 10 digits without spaces or other characters.');
         }
 
         return $value;
