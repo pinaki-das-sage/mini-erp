@@ -19,10 +19,21 @@ use MiniErp\shared\database\TransactionContext;
 $checks=0;
 function check(bool $ok,string $label): void {global $checks; if(!$ok)throw new RuntimeException($label);$checks++;}
 function rejects(callable $call,string $code): void {try{$call();}catch(AppError $e){check($e->errorCode===$code,'Expected '.$code.', got '.$e->errorCode);return;}throw new RuntimeException('Expected rejection '.$code);}
-$v=new VehicleValidator();$vehicle=['vehicle_code'=>100,'registration_number'=>'KA-01-AB-1008','capacity'=>'300'];
-foreach(['KA@01','KA_01','KA/01','KA.01','KA#01','KA--01',"KA\n01","\tKA01",str_repeat('A',41),' '.str_repeat('A',40)] as $bad){rejects(fn()=>$v->validateCreate([...$vehicle,'registration_number'=>$bad]),'VALIDATION_ERROR');rejects(fn()=>$v->validateUpdate(['registration_number'=>$bad]),'VALIDATION_ERROR');}
-check($v->validateCreate([...$vehicle,'registration_number'=>str_repeat('A',40)])['registration_number']===str_repeat('A',40),'40 character boundary');
-check($v->validateCreate([...$vehicle,'registration_number'=>' ka-01 ab1008 '])['registration_number']==='KA-01 AB1008','uppercase and supported separators');
+$v=new VehicleValidator();$vehicle=['vehicle_code'=>100,'registration_number'=>'KA01AB1234','capacity'=>'300'];
+// Exact format and length apply to both write operations; lowercase is normalized.
+foreach (['KA01AB1234', 'ka01ab1234', 'kA01aB1234', 'AA00AA0000', 'ZZ99ZZ9999'] as $registration) {
+    check($v->validateCreate([...$vehicle, 'registration_number' => $registration])['registration_number'] === strtoupper($registration), 'Create accepts exact registration format and uppercases it');
+    check($v->validateUpdate(['registration_number' => $registration])['REGISTRATION_NUMBER'] === strtoupper($registration), 'Update accepts exact registration format and uppercases it');
+}
+foreach (['', 'KA01AB123', 'KA01AB12345', str_repeat('A', 40), str_repeat('A', 41),
+    'KA-01-AB-1234', 'KA01 AB1234', ' KA01AB1234', 'KA01AB1234 ',
+    '1A01AB1234', 'K101AB1234', 'KAA1AB1234', 'KA0AAB1234',
+    'KA011B1234', 'KA01A11234', 'KA01AB123X', 'KA01AB@234',
+    'KA01AB12.4', 'KA01AB12_4', "KA01AB1234\n", "KA01AB1234\r\n",
+    "\tKA01AB1234", 1234567890, null] as $registration) {
+    rejects(fn() => $v->validateCreate([...$vehicle, 'registration_number' => $registration]), 'VALIDATION_ERROR');
+    rejects(fn() => $v->validateUpdate(['registration_number' => $registration]), 'VALIDATION_ERROR');
+}
 $today=BusinessDate::today();$date=new DateTimeImmutable($today);$yesterday=$date->modify('-1 day')->format('Y-m-d');$tomorrow=$date->modify('+1 day')->format('Y-m-d');$future=$date->modify('+10 days')->format('Y-m-d');
 $driver=['driver_code'=>'D01','first_name'=>'A','last_name'=>'B','licence_number'=>'LIC01','licence_expiry'=>$tomorrow];$dv=new DriverValidator();
 // Phone remains optional; when supplied, both create and update require exactly ten ASCII digits.
@@ -42,10 +53,9 @@ foreach (['validateCreate', 'validateUpdate'] as $method) {
     check($dv->$method([...$driver, 'licence_expiry' => $today])['licence_expiry'] === $today, 'Expiry today accepted');
     check($dv->$method([...$driver, 'licence_expiry' => $tomorrow])['licence_expiry'] === $tomorrow, 'Future expiry accepted');
 }
-// The registration limit is defined by the existing Oracle schema, not by a new rule.
+// Storage remains VARCHAR2(40); the registration business format is now exactly ten characters.
 $vehicleSchema = file_get_contents(dirname(__DIR__, 3) . '/database/migrations/005-logistics/001_log_vehicles.php');
 check(preg_match('/REGISTRATION_NUMBER\s+VARCHAR2\(40\)/', $vehicleSchema) === 1, 'Registration schema limit is 40');
-check($v->validateUpdate(['registration_number' => str_repeat('A', 40)])['REGISTRATION_NUMBER'] === str_repeat('A', 40), 'Update accepts registration at schema maximum');
 
 final class Memory implements Connection {
  public array $queries=[];public array $events=[];public string $expiry='';public bool $active=false;public bool $locked=false;public int $writes=0;

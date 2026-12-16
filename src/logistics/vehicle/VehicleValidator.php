@@ -116,13 +116,9 @@ final class VehicleValidator
 
     private function registration(string $value): string
     {
-        // Check the submitted length before trimming so padding cannot hide an oversized value.
-        if (strlen($value) > 40) {
-            throw new AppError('VALIDATION_ERROR', 'registration_number must not exceed 40 characters.', 400);
-        }
-        $value = strtoupper(trim($value, ' '));
-        if (!preg_match('/\A[A-Z0-9]+(?:[ -][A-Z0-9]+)*\z/', $value)) {
-            throw new AppError('VALIDATION_ERROR', 'registration_number must contain only letters and digits, optionally separated by spaces or hyphens.', 400);
+        $value = strtoupper($value);
+        if (!preg_match('/^[A-Z]{2}[0-9]{2}[A-Z]{2}[0-9]{4}$/D', $value)) {
+            throw new AppError('VALIDATION_ERROR', 'registration_number must contain exactly 10 characters in the format KA01AB1234.', 400);
         }
         return $value;
     }
