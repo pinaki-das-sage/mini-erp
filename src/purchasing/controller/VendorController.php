@@ -61,6 +61,12 @@ final readonly class VendorController
                 throw new AppError('VALIDATION_ERROR', $field . ' must contain a name with at least one letter.');
             }
         }
+        foreach (['city', 'state', 'country'] as $field) {
+            if ($values[$field] !== null && trim($values[$field]) !== ''
+                && !preg_match("/\A[\\p{L}\\p{M} .'’\\-]+\\z/u", $values[$field])) {
+                throw new AppError('VALIDATION_ERROR', $field . ' must contain only letters, spaces, apostrophes, periods or hyphens. Numbers are not allowed.');
+            }
+        }
         if ($values['email'] !== null && filter_var($values['email'], FILTER_VALIDATE_EMAIL) === false) {
             throw new AppError('VALIDATION_ERROR', 'email must be a valid email address.');
         }

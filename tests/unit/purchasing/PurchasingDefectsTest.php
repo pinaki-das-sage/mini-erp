@@ -74,13 +74,25 @@ final class PurchasingDefectsTest extends TestCase
             $this->invalid(fn () => $controller->create($this->actor(), $input, [], []), $field);
         }
     }
+    public function testLocationsRejectAlphanumericAndUnsupportedCharactersBeforeWriting(): void
+    {
+        $db = $this->connection();
+        $db->expects(self::never())->method('begin');
+        $controller = new VendorController(new VendorModel($db));
+        foreach (['city', 'state', 'country'] as $field) {
+            foreach (['Hyderabad123', 'New York 2', 'भारत१', 'Paris１２', 'Texas@', 'France_'] as $value) {
+                $input = ['name' => 'Vendor', 'addr_1' => 'Road', 'city' => 'Hyderabad', 'country' => 'India', $field => $value];
+                $this->invalid(fn () => $controller->create($this->actor(), $input, [], []), $field);
+            }
+        }
+    }
     public function testUnicodeNamesAndLocationsAreAccepted(): void
     {
         $db = $this->connection();
         $db->expects(self::exactly(3))->method('commit');
         foreach (["O'Connor-José", '李 小龍', 'अंजली शर्मा'] as $contact) {
             $result = (new VendorController(new VendorModel($db)))->create($this->actor(),
-                ['name' => 'Vendor', 'addr_1' => 'Road', 'city' => '6th of October', 'state' => 'Île-de-France', 'country' => 'भारत', 'contact' => $contact], [], []);
+                ['name' => 'Vendor', 'addr_1' => 'Road', 'city' => "L'Haÿ-les-Roses", 'state' => 'Île-de-France', 'country' => 'भारत', 'contact' => $contact], [], []);
             self::assertSame(1, $result['id']);
         }
     }

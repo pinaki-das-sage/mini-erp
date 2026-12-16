@@ -50,7 +50,7 @@ test('vendor names and locations validate Unicode and labels match create and vi
     const input = form.locator('[name=' + name + ']');
     await input.fill('１２３٤٥');
     expect(await input.evaluate(el => el.validity.customError)).toBe(true);
-    await input.fill(name === 'contact' ? "O'Connor-José 李" : 'भारत-6');
+    await input.fill(name === 'contact' ? "O'Connor-José 李" : 'भारत');
     expect(await input.evaluate(el => el.validity.customError)).toBe(false);
   }
   expect(calls.filter(c => c.payload)).toHaveLength(0);
@@ -189,4 +189,29 @@ test('document filters only appear in Documents and return after switching back'
   await expect(state).toBeVisible();
   await expect(type).toHaveValue('order');
   await expect(state).toHaveValue('draft');
+});
+
+
+test('location fields reject letters mixed with numbers and accept alphabetic Unicode names', async ({ page }) => {
+  const calls = await setup(page);
+  await page.getByRole('button', { name: 'Vendors', exact: true }).click();
+  await page.getByRole('button', { name: 'New vendor', exact: true }).click();
+  const form = page.locator('#purchasing-vendor');
+  await form.locator('[name=name]').fill('Vendor');
+  await form.locator('[name=addr_1]').fill('Road');
+  await form.locator('[name=city]').fill('Hyderabad');
+  await form.locator('[name=country]').fill('India');
+  for (const name of ['city', 'state', 'country']) {
+    const input = form.locator('[name=' + name + ']');
+    for (const value of ['Hyderabad123', 'New York 2', 'भारत१', 'Paris１２', 'Texas@', 'France_']) {
+      await input.fill(value);
+      expect(await input.evaluate(el => el.validity.customError), name + ': ' + value).toBe(true);
+      await form.getByRole('button', { name: 'Create vendor', exact: true }).click();
+      expect(calls.filter(c => c.payload)).toHaveLength(0);
+    }
+    for (const value of ['New Delhi', 'Île-de-France', "L’Haÿ-les-Roses", 'भारत', 'தமிழ்நாடு', 'St. John']) {
+      await input.fill(value);
+      expect(await input.evaluate(el => el.checkValidity()), name + ': ' + value).toBe(true);
+    }
+  }
 });

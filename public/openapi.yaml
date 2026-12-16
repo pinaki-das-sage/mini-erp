@@ -7791,13 +7791,14 @@ components:
           type: string
           minLength: 1
           maxLength: 80
-          description: City. Required vendor city.
-          pattern: \S
+          description: City. Letters only, with spaces, apostrophes, periods or hyphens; numbers are not allowed.
+          pattern: ^(?=.*\p{L})[\p{L}\p{M} .'’\-]+$
           x-oracle-type: VARCHAR2(80)
         state:
           type: string
           maxLength: 80
-          description: State / Province. Optional region name or code.
+          description: State / Province. Optional alphabetic region name; numbers are not allowed.
+          pattern: ^(?:\s*|(?=.*\p{L})[\p{L}\p{M} .'’\-]+)$
           x-oracle-type: VARCHAR2(80)
         postal_code:
           type: string
@@ -7809,8 +7810,8 @@ components:
           type: string
           minLength: 1
           maxLength: 80
-          description: Country. Required free text.
-          pattern: \S
+          description: Country. Letters only, with spaces, apostrophes, periods or hyphens; numbers are not allowed.
+          pattern: ^(?=.*\p{L})[\p{L}\p{M} .'’\-]+$
           x-oracle-type: VARCHAR2(80)
         payment_terms:
           type: string
@@ -7892,13 +7893,14 @@ components:
           type: string
           minLength: 1
           maxLength: 80
-          description: City. Required vendor city.
-          pattern: \S
+          description: City. Letters only, with spaces, apostrophes, periods or hyphens; numbers are not allowed.
+          pattern: ^(?=.*\p{L})[\p{L}\p{M} .'’\-]+$
           x-oracle-type: VARCHAR2(80)
         state:
           type: string
           maxLength: 80
-          description: State / Province. Optional region name or code.
+          description: State / Province. Optional alphabetic region name; numbers are not allowed.
+          pattern: ^(?:\s*|(?=.*\p{L})[\p{L}\p{M} .'’\-]+)$
           x-oracle-type: VARCHAR2(80)
         postal_code:
           type: string
@@ -7910,8 +7912,8 @@ components:
           type: string
           minLength: 1
           maxLength: 80
-          description: Country. Required free text.
-          pattern: \S
+          description: Country. Letters only, with spaces, apostrophes, periods or hyphens; numbers are not allowed.
+          pattern: ^(?=.*\p{L})[\p{L}\p{M} .'’\-]+$
           x-oracle-type: VARCHAR2(80)
         payment_terms:
           type: string

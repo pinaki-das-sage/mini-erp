@@ -523,8 +523,12 @@
   });
 
   const validateVendorName = input => {
-    input.setCustomValidity(input.value.trim() && !/\p{L}/u.test(input.value)
-      ? 'Enter a name containing at least one letter.' : '');
+    const location = ['city', 'state', 'country'].includes(input.name);
+    const valid = /\p{L}/u.test(input.value)
+      && (!location || /^[\p{L}\p{M} .'’\-]+$/u.test(input.value));
+    input.setCustomValidity(input.value.trim() && !valid
+      ? (location ? 'Use letters, spaces, apostrophes, periods or hyphens only. Numbers are not allowed.'
+        : 'Enter a name containing at least one letter.') : '');
   };
   for (const name of ['contact', 'city', 'state', 'country']) {
     vendorForm.elements[name].addEventListener('input', event => validateVendorName(event.target));
