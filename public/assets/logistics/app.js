@@ -173,6 +173,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
       return false;
     }
     state.loading = true;
+    const revision = state.revision || 0;
     setListMessage(name, `Loading ${label}...`);
     document.querySelector(`#${name}-table-body`).setAttribute('aria-busy', 'true');
     document.querySelector(`#${name}-refresh-button`)?.setAttribute('disabled', '');
@@ -182,6 +183,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
       if (name === 'trip-lines' && state.tripId) filters.set('trip_id', state.tripId);
       const filter = filters.size ? '&' + filters.toString() : '';
       const result = await apiRequest(`/${name}?page=${state.page}&page_size=${state.pageSize}${filter}`);
+      if (revision !== (state.revision || 0)) return false;
       if (!result || !Array.isArray(result.items) || !Number.isInteger(result.page) || !Number.isInteger(result.page_size)) {
         throw new Error('The server returned an unexpected list response. Refresh and try again.');
       }
@@ -200,6 +202,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
         : `Loaded ${result.items.length} ${label}.`);
       return true;
     } catch (error) {
+      if (revision !== (state.revision || 0)) return false;
       // Do not leave results from a different page/filter visible after a failed request.
       state.itemCount = 0;
       state.loaded = false;
@@ -211,6 +214,24 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
       document.querySelector(`#${name}-table-body`).setAttribute('aria-busy', 'false');
       document.querySelector(`#${name}-refresh-button`)?.removeAttribute('disabled');
       updatePagination(name, state.page, state.pageSize, state.itemCount || 0);
+      if (revision !== (state.revision || 0) && !document.querySelector(`#${name}-panel`).hidden) {
+        loadList(name);
+      }
+    }
+  };
+
+  // Trip changes affect resource availability and the status shown on saved trip lines.
+  // A revision also prevents an older in-flight list response from restoring stale data.
+  const invalidateTripResources = () => {
+    for (const name of ['vehicles', 'drivers', 'trip-lines']) {
+      const state = logisticsState[name];
+      state.revision = (state.revision || 0) + 1;
+      state.loaded = false;
+      state.itemCount = 0;
+      document.querySelector(`#${name}-table-body`).replaceChildren();
+      if (capabilities[name].read && !state.loading && !document.querySelector(`#${name}-panel`).hidden) {
+        loadList(name);
+      }
     }
   };
 
@@ -299,6 +320,7 @@ if (logisticsWorkspace && logisticsWorkspace.dataset.initialized !== 'true') {
     showDialog,
     closeDialog,
     loadList,
+    invalidateTripResources,
     logisticsState
   };
   context.openRecord = initRecordDetails(context);

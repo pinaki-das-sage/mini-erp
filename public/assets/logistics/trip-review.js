@@ -2,7 +2,7 @@ import { appendDetails } from './details.js';
 
 // Review the saved trip before whole-trip dispatch/delivery. This is not a manifest API.
 export function initTripReview(context) {
-  const { apiRequest, capabilities, textCell, stackedCell, formatKilograms, formatDeparture, errorMessage, setFormError, setListMessage, showDialog, closeDialog, loadList } = context;
+  const { apiRequest, capabilities, textCell, stackedCell, formatKilograms, formatDeparture, errorMessage, setFormError, setListMessage, showDialog, closeDialog, loadList, invalidateTripResources } = context;
   const dialog = document.querySelector('#trip-review-dialog');
   const confirm = document.querySelector('#trip-review-confirm');
   const refresh = document.querySelector('#trip-review-refresh');
@@ -47,7 +47,7 @@ export function initTripReview(context) {
       currentTrip = trip;
       document.querySelector('#trip-review-title').textContent = (action === 'dispatch' ? 'Review dispatch' : action === 'deliver' ? 'Review full delivery' : 'Trip details') + ' - ' + trip.trip_code;
       appendDetails(document.querySelector('#trip-review-summary'), 'Saved trip', [
-        ['Trip ID', trip.id], ['Trip reference', trip.trip_code], ['Status', trip.status], ['Sales order ID', trip.sales_order_id],
+        ['Trip ID', trip.id], ['Trip code', trip.trip_code], ['Status', trip.status], ['Sales order ID', trip.sales_order_id],
         ['Vehicle ID', trip.vehicle_id], ['Driver ID', trip.driver_id], ['Planned departure', formatDeparture(trip.planned_departure_at)],
         ['Planned load (KG)', formatKilograms(trip.planned_load_kg)], ['Capacity (KG)', formatKilograms(trip.capacity_kg)], ['Remaining (KG)', formatKilograms(trip.remaining_capacity_kg)]
       ]);
@@ -66,7 +66,7 @@ export function initTripReview(context) {
       document.querySelector('#trip-review-confirmation').textContent = action === 'dispatch'
         ? 'Dispatch the complete saved trip. All lines are included and its Sales Order moves from Submitted to In Progress. Availability, capacity and stock are checked again.'
         : action === 'deliver' ? 'Record full delivery for the complete trip and close its Sales Order. Only the assigned driver or an administrator can confirm delivery. All saved line quantities are delivered together.'
-        : 'Saved trip and line information is read only. Activity times are returned by the server.';
+          : 'Saved trip and line information is read only. Activity times are returned by the server.';
       if (action && !stateMatches) setFormError(error, 'This trip is now ' + trip.status + '. The requested action is unavailable.');
       await loadLines();
     } catch (failure) { if (request === sequence && dialog.open) setFormError(error, errorMessage(failure)); }
@@ -78,6 +78,7 @@ export function initTripReview(context) {
     const id = currentId, command = action;
     try {
       await apiRequest('/trips/' + encodeURIComponent(id) + '/' + command, { method: 'POST', payload: {} });
+      invalidateTripResources();
       closeDialog(dialog);
       if (await loadList('trips')) setListMessage('trips', 'Trip ' + currentTrip.trip_code + (command === 'dispatch' ? ' was dispatched.' : ' was delivered.'));
     } catch (failure) { setFormError(error, errorMessage(failure)); }
@@ -87,15 +88,17 @@ export function initTripReview(context) {
   previous.addEventListener('click', () => { if (page > 1) { page--; loadLines(); } });
   next.addEventListener('click', () => { page++; loadLines(); });
   dialog.addEventListener('cancel', event => { if (pending) event.preventDefault(); });
-  return { open(id, command = null) {
-    if (pending) return;
-    currentId = id; action = command; page = 1; confirm.hidden = true; lineSequence++;
-    document.querySelector('#trip-review-title').textContent = 'Trip review';
-    document.querySelector('#trip-review-lines').replaceChildren();
-    document.querySelector('#trip-review-capacity').hidden = true;
-    document.querySelector('#trip-review-capacity-label').textContent = '';
-    document.querySelector('#trip-review-confirmation').textContent = '';
-    document.querySelector('.logistics-activity').open = false;
-    showDialog(dialog); load();
-  } };
+  return {
+    open(id, command = null) {
+      if (pending) return;
+      currentId = id; action = command; page = 1; confirm.hidden = true; lineSequence++;
+      document.querySelector('#trip-review-title').textContent = 'Trip review';
+      document.querySelector('#trip-review-lines').replaceChildren();
+      document.querySelector('#trip-review-capacity').hidden = true;
+      document.querySelector('#trip-review-capacity-label').textContent = '';
+      document.querySelector('#trip-review-confirmation').textContent = '';
+      document.querySelector('.logistics-activity').open = false;
+      showDialog(dialog); load();
+    }
+  };
 }

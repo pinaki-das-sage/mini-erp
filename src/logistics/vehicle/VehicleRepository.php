@@ -21,7 +21,8 @@ final class VehicleRepository
             'page_size' => $pagination['page_size'],
         ];
         $sql = "SELECT V.ID, V.VEHICLE_CODE, V.REGISTRATION_NUMBER, V.DESCRIPTION, V.CAPACITY, V.ISACTIVE,
-                       CASE WHEN EXISTS (
+                       CASE WHEN V.ISACTIVE = 'F' THEN 'UNAVAILABLE'
+                       WHEN EXISTS (
                            SELECT 1 FROM ME_LOG_TRIPS T
                            WHERE T.COMPANY_ID = V.COMPANY_ID AND T.VEHICLE_ID = V.ID AND T.STATUS IN ('D', 'S')
                        ) THEN 'ASSIGNED' ELSE 'AVAILABLE' END AS ASSIGNMENT_STATUS
@@ -63,7 +64,12 @@ final class VehicleRepository
         if ($rows === []) {
             throw new AppError('NOT_FOUND', 'Vehicle not found.', 404);
         }
-        return $rows[0];
+        // Keep the existing row-lock query; derive availability without changing master state.
+        $vehicle = $rows[0];
+        $vehicle['ASSIGNMENT_STATUS'] = $vehicle['ISACTIVE'] === 'F'
+            ? 'UNAVAILABLE'
+            : ($this->hasActiveTrip($companyId, $id) ? 'ASSIGNED' : 'AVAILABLE');
+        return $vehicle;
     }
 
     public function duplicateExists(int $companyId, mixed $code, string $registration, ?int $excludeId = null): bool
@@ -161,15 +167,10 @@ final class VehicleRepository
         ) !== [];
     }
 
-    public function delete(int $companyId, int $id): void
+    /** Soft deletion uses the normal audited update and retains referenced vehicle records. */
+    public function deactivate(int $companyId, int $id, int $auditUserId): void
     {
-        $count = $this->connection->execute(
-            'DELETE FROM ME_LOG_VEHICLES WHERE COMPANY_ID = :company_id AND ID = :id',
-            ['company_id' => $companyId, 'id' => $id]
-        );
-        if ($count !== 1) {
-            throw new \LogicException('Unexpected vehicle delete count.');
-        }
+        $this->update($companyId, $id, $auditUserId, ['ISACTIVE' => 'F']);
     }
 
     public function auditUserId(int $companyId, string $userCode): int

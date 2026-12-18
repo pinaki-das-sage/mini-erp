@@ -222,7 +222,7 @@ final class SalesRulesTest extends TestCase
 
     public function testLifecycleMigrationRegistersActionsWithoutUserGrants(): void
     {
-        $statements = require dirname(__DIR__, 3) . '/database/migrations/sales/003_oe_document_actions.php';
+        $statements = require dirname(__DIR__, 3) . '/database/migrations/004-sales/003_oe_document_actions.php';
         self::assertCount(6, $statements);
         foreach ($statements as $sql) {
             self::assertStringStartsWith('INSERT INTO ME_OBJECT_ACTIONS', $sql);
@@ -270,7 +270,7 @@ final class SalesRulesTest extends TestCase
 
     public function testPermissionMigrationIsIndependentAndDoesNotGrantUsersAccess(): void
     {
-        $statements = require dirname(__DIR__, 3) . '/database/migrations/sales/001_oe_permissions.php';
+        $statements = require dirname(__DIR__, 3) . '/database/migrations/004-sales/001_oe_permissions.php';
         self::assertCount(7, $statements);
         foreach ($statements as $sql) {
             self::assertStringStartsWith('INSERT INTO ME_OBJECT', $sql);

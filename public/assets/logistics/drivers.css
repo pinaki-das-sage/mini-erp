@@ -1,3 +1,18 @@
 /* Drivers: keep identity, phone and licence values readable in one row. */
-#drivers-panel td:nth-child(2) { min-width: 8rem; }
-#drivers-panel td:nth-child(4), #drivers-panel td:nth-child(5) { white-space: nowrap; }
+#drivers-panel td:nth-child(2) {
+    min-width: 8rem;
+}
+
+#drivers-panel td:nth-child(4),
+#drivers-panel td:nth-child(5) {
+    white-space: nowrap;
+}
+
+#driver-form label[hidden] {
+    display: none;
+}
+
+#driver-form input::placeholder {
+    color: #526777;
+    opacity: 1;
+}

@@ -52,7 +52,14 @@ final class LogisticsOrderAdapterTest extends TestCase
         $db->eventActor = 'someone-else';
         $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
         $db->eventActor = $db->actorUserId; $db->driverUser = 'another-driver';
-        $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
+        // An administrator may record a delivery for another driver; a non-admin may only record their own.
+        $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2');
+        $driver = new Actor('driver-user', 'driver', [], 7);
+        $db->grantUserPermissions = true;
+        $this->reject(fn () => $service->assertEvent($tx, $driver, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
+        $db->driverUser = $db->actorUserId;
+        $service->assertEvent($tx, $driver, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2');
+        $db->grantUserPermissions = false;
         $db->driverUser = $db->actorUserId; $db->timestamp = null;
         $this->reject(fn () => $service->assertEvent($tx, $actor, 'delivery', '11', '7', $mapping, 'logtrip_delivery_event_2'), 'FORBIDDEN');
         $db->timestamp = '2026-11-25';
@@ -135,13 +142,14 @@ final class LogisticsProviderConnection implements Connection
     public bool $duplicate = false;
     public bool $fail = false;
     public bool $registered = true;
+    public bool $grantUserPermissions = false;
 
     public function query(string $sql, array $parameters = []): array
     {
         if (str_contains($sql, 'FROM ME_OBJECTS')) {
             return $this->registered ? [['ACTIVE' => 1, 'ALLOW_CREATE' => 1, 'ALLOW_READ' => 1, 'ALLOW_UPDATE' => 1, 'ALLOW_DELETE' => 1]] : [];
         }
-        if (str_contains($sql, 'FROM ME_USER_PERMISSIONS')) { return []; }
+        if (str_contains($sql, 'FROM ME_USER_PERMISSIONS')) { return $this->grantUserPermissions ? [['USER_ID' => $parameters['user_id']]] : []; }
         TestCase::assertArrayHasKey('company_id', $parameters);
         if ($this->fail) { throw new DatabaseError(942); }
         if ($parameters['company_id'] !== 7 || isset($parameters['order_id']) && $parameters['order_id'] !== '11') { return []; }

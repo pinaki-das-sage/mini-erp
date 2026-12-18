@@ -16,7 +16,8 @@ export function initTrips(context) {
     makeButton,
     showDialog,
     closeDialog,
-    loadList
+    loadList,
+    invalidateTripResources
   } = context;
   const tripReview = initTripReview(context);
   let openingTrip = false;
@@ -46,7 +47,7 @@ export function initTrips(context) {
 
       const actionsCell = document.createElement('td');
       actionsCell.className = 'logistics-actions';
-      actionsCell.append(makeButton('View', 'button-secondary', () => tripReview.open(trip.id))); 
+      actionsCell.append(makeButton('View', 'button-secondary', () => tripReview.open(trip.id)));
       if (status === 'DRAFT' && capabilities.trips.update) {
         if (capabilities.vehicles.read && capabilities.drivers.read) {
           actionsCell.append(makeButton('Edit', 'button-secondary', () => openTripDialog('update', trip)));
@@ -120,21 +121,22 @@ export function initTrips(context) {
     try {
       const result = await apiRequest(`/sales-orders?${query.toString()}`);
       if (!Array.isArray(result?.items)) throw new Error('The server returned an unexpected Sales Order list. Refresh and try again.');
+      const submittedOrders = result.items.filter(order => String(order.status).toUpperCase() === 'SUBMITTED');
       tripOrderSelect.replaceChildren();
       const placeholder = document.createElement('option');
       placeholder.value = '';
-      placeholder.textContent = result.items.length === 0 ? 'No eligible Submitted Sales Orders' : 'Select an eligible Sales Order';
+      placeholder.textContent = submittedOrders.length === 0 ? 'No eligible Submitted Sales Orders' : 'Select an eligible Sales Order';
       placeholder.disabled = true;
       placeholder.selected = true;
       tripOrderSelect.append(placeholder);
-      for (const order of result.items) {
+      for (const order of submittedOrders) {
         const option = document.createElement('option');
         option.value = String(order.order_number);
         option.dataset.status = order.status;
         option.textContent = `${order.order_number} | ${order.customer_code} | ${order.status}`;
         tripOrderSelect.append(option);
       }
-      tripOrderStatus.textContent = `${result.items.length} eligible Sales Order${result.items.length === 1 ? '' : 's'} loaded.`;
+      tripOrderStatus.textContent = `${submittedOrders.length} eligible Sales Order${submittedOrders.length === 1 ? '' : 's'} loaded.`;
     } catch (error) {
       tripOrderSelect.replaceChildren();
       const option = document.createElement('option');
@@ -182,6 +184,13 @@ export function initTrips(context) {
   const tripOrderLabel = tripForm.elements.order_number.closest('label');
   const tripOrderSearchLabel = tripOrderSearch.closest('label');
   const tripCodeLabel = tripForm.elements.trip_code.closest('label');
+  const tripCodeInput = tripForm.elements.trip_code;
+  tripCodeLabel.firstChild.textContent = 'Trip code *';
+  tripCodeInput.type = 'text';
+  tripCodeInput.inputMode = 'numeric';
+  tripCodeInput.maxLength = 9;
+  tripCodeInput.pattern = '[1-9][0-9]{0,8}';
+  tripCodeInput.placeholder = 'Up to 9 digits';
   const tripSubmit = document.querySelector('#trip-submit-button');
   const tripDriverSelect = tripForm.elements.driver_id;
   const tripDriverStatus = document.querySelector('#trip-driver-status');
@@ -327,9 +336,11 @@ export function initTrips(context) {
     tripForm.dataset.tripId = trip ? String(trip.id) : '';
     tripOrderLabel.hidden = mode !== 'create';
     tripOrderSearchLabel.hidden = mode !== 'create';
-    tripCodeLabel.hidden = mode !== 'create';
+    tripCodeLabel.hidden = false;
+    tripCodeInput.readOnly = mode !== 'create';
+    tripCodeInput.value = trip?.trip_code ?? '';
     tripForm.elements.order_number.disabled = mode !== 'create';
-    tripForm.elements.trip_code.disabled = mode !== 'create';
+    tripCodeInput.disabled = false;
     document.querySelector('#trip-dialog-title').textContent = mode === 'create' ? 'Draft Trip Planner' : `Edit Trip ${trip.trip_code}`;
     tripSubmit.textContent = mode === 'create' ? 'Save Draft' : 'Save Trip';
     tripSubmit.disabled = true;
@@ -388,6 +399,7 @@ export function initTrips(context) {
       const isCreate = mode === 'create';
       const path = isCreate ? '/trips' : `/trips/${encodeURIComponent(tripForm.dataset.tripId)}/update`;
       const result = await apiRequest(path, { method: 'POST', payload });
+      invalidateTripResources();
       closeDialog(tripDialog);
       tripForm.reset();
       const successMessage = isCreate
@@ -431,6 +443,7 @@ export function initTrips(context) {
         method: 'POST',
         payload: { reason },
       });
+      invalidateTripResources();
       closeDialog(cancelDialog);
       const successMessage = `Trip ${result.trip_code ?? cancelTrip.trip_code} was cancelled successfully.`;
       cancelTrip = null;

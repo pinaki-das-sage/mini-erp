@@ -100,11 +100,12 @@
             changes this setting.</p>
           <p id="driver-form-error" class="error" role="alert" hidden></p>
           <label for="driver-code">Driver code *
-            <input id="driver-code" name="driver_code" type="text" required maxlength="30">
+            <input id="driver-code" name="driver_code" type="text" required maxlength="30" placeholder="e.g. DRV001">
           </label>
           <label for="driver-user-search">Find eligible user
             <span class="logistics-inline-search">
-              <input id="driver-user-search" type="search" maxlength="100" autocomplete="off">
+              <input id="driver-user-search" type="search" maxlength="100" autocomplete="off"
+                placeholder="Search by username or display name">
               <button type="button" class="button-secondary" id="search-driver-users">Search</button>
             </span>
           </label>
@@ -113,16 +114,19 @@
           </label>
           <p id="driver-user-status" class="logistics-help" role="status" aria-live="polite"></p>
           <label for="driver-first-name">First name *
-            <input id="driver-first-name" name="first_name" type="text" required maxlength="100">
+            <input id="driver-first-name" name="first_name" type="text" required maxlength="100"
+              placeholder="e.g. Ravi">
           </label>
           <label for="driver-last-name">Last name *
-            <input id="driver-last-name" name="last_name" type="text" required maxlength="100">
+            <input id="driver-last-name" name="last_name" type="text" required maxlength="100" placeholder="e.g. Kumar">
           </label>
           <label for="driver-phone">Phone (optional)
-            <input id="driver-phone" name="phone" type="tel" maxlength="30" pattern="[0-9+() -]*">
+            <input id="driver-phone" name="phone" type="tel" maxlength="30" pattern="[0-9+() -]*"
+              placeholder="e.g. +91 9876543210">
           </label>
           <label for="driver-licence-number">Licence number *
-            <input id="driver-licence-number" name="licence_number" type="text" required maxlength="50">
+            <input id="driver-licence-number" name="licence_number" type="text" required maxlength="50"
+              placeholder="e.g. KA01-DL-123456">
           </label>
           <label for="driver-licence-expiry">Licence expiry *
             <input id="driver-licence-expiry" name="licence_expiry" type="date" required>
@@ -186,19 +190,21 @@
           <h2 id="vehicle-dialog-title">Create Vehicle</h2>
           <p id="vehicle-form-error" class="error" role="alert" hidden></p>
           <label for="vehicle-code">Vehicle code *
-            <input id="vehicle-code" name="vehicle_code" type="number" required min="1" step="1">
+            <input id="vehicle-code" name="vehicle_code" type="number" required min="1" step="1" placeholder="e.g. 301">
           </label>
           <label for="vehicle-registration">Registration number *
-            <input id="vehicle-registration" name="registration_number" type="text" required maxlength="40">
+            <input id="vehicle-registration" name="registration_number" type="text" required maxlength="40"
+              placeholder="e.g. KA01AB1234">
           </label>
           <label for="vehicle-description">Description (optional)
             <textarea id="vehicle-description" name="description" maxlength="255" rows="3"
-              aria-describedby="vehicle-description-count"></textarea><small id="vehicle-description-count"
+              aria-describedby="vehicle-description-count"
+              placeholder="e.g. Refrigerated delivery truck"></textarea><small id="vehicle-description-count"
               class="logistics-help">255 characters remaining</small>
           </label>
           <label for="vehicle-capacity">Capacity KG *
-            <input id="vehicle-capacity" name="capacity_kg" type="number" required min="0.001" max="999999999.999"
-              step="0.001">
+            <input id="vehicle-capacity" name="capacity_kg" type="number" required min="5" max="2000" step="0.001"
+              placeholder="5 - 2000 KG">
           </label>
           <label for="vehicle-isactive">Active status
             <select id="vehicle-isactive" name="isactive" required>
@@ -263,8 +269,8 @@
     </div>
     <p id="trip-form-error" class="error" role="alert" hidden></p>
     <section class="planner-card planner-fields" aria-label="Trip assignment">
-      <label for="trip-code">Trip reference *<input id="trip-code" name="trip_code" type="number" required min="1"
-          step="1"></label>
+      <label for="trip-code">Trip code *<input id="trip-code" name="trip_code" type="text" inputmode="numeric" required
+          maxlength="9" pattern="[1-9][0-9]*" placeholder="Up to 9 digits"></label>
       <label for="trip-vehicle-id">Vehicle code *<select id="trip-vehicle-id" name="vehicle_id"
           required></select></label>
       <label for="trip-driver-id">Driver code *<select id="trip-driver-id" name="driver_id" required></select></label>

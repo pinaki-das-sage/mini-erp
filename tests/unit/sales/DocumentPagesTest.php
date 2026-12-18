@@ -351,10 +351,12 @@ final class DocumentPagesTest extends TestCase
         $db = $this->connection($memory);
         $pages = new DocumentPages($db, new WebPath(), 'csrf', 'quote', new QuoteService($db));
         $input = $this->quoteInput();
-        $input['lines'][0]['product_id'] = '999';
+        // A malformed id is rejected when the draft is saved. Unknown but well-formed ids are only checked
+        // against Inventory on submit (see QuoteServiceTest::testInventoryReferencesAreValidatedOnSubmit).
+        $input['lines'][0]['product_id'] = 'abc';
         $response = $pages->handle('POST', '/modules/sales/quotes/new', $this->actor(), $input, []);
         self::assertSame(400, $response['status']);
-        self::assertStringContainsString('<option value="999" selected>Product 999 (not in available list)</option>', $response['body']);
+        self::assertStringContainsString('<option value="abc" selected>Product abc (not in available list)</option>', $response['body']);
         self::assertStringNotContainsString('<option value="163" selected>', $response['body']);
     }
 
