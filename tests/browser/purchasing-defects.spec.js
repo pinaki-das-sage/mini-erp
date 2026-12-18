@@ -48,7 +48,7 @@ test('vendor names and locations validate Unicode and labels match create and vi
   for (const text of ['Vendor name *', 'Address line 1 *', 'City *', 'Country *', 'Contact Person', 'Address line 2']) await expect(form.getByText(text, { exact: true })).toBeVisible();
   for (const name of ['contact', 'city', 'state', 'country']) {
     const input = form.locator('[name=' + name + ']');
-    await input.fill('１２３٤٥');
+    await input.evaluate(el => { el.value = '１２３٤٥'; el.dispatchEvent(new Event('input', { bubbles: true })); });
     expect(await input.evaluate(el => el.validity.customError)).toBe(true);
     await input.fill(name === 'contact' ? "O'Connor-José 李" : 'भारत');
     expect(await input.evaluate(el => el.validity.customError)).toBe(false);
@@ -204,7 +204,7 @@ test('location fields reject letters mixed with numbers and accept alphabetic Un
   for (const name of ['city', 'state', 'country']) {
     const input = form.locator('[name=' + name + ']');
     for (const value of ['Hyderabad123', 'New York 2', 'भारत१', 'Paris１２', 'Texas@', 'France_']) {
-      await input.fill(value);
+      await input.evaluate((el, text) => { el.value = text; el.dispatchEvent(new Event('input', { bubbles: true })); }, value);
       expect(await input.evaluate(el => el.validity.customError), name + ': ' + value).toBe(true);
       await form.getByRole('button', { name: 'Create vendor', exact: true }).click();
       expect(calls.filter(c => c.payload)).toHaveLength(0);
@@ -213,5 +213,63 @@ test('location fields reject letters mixed with numbers and accept alphabetic Un
       await input.fill(value);
       expect(await input.evaluate(el => el.checkValidity()), name + ': ' + value).toBe(true);
     }
+  }
+});
+
+
+test('native location validation rejects numbers even without JavaScript input events', async ({ page }) => {
+  await setup(page);
+  await page.getByRole('button', { name: 'Vendors', exact: true }).click();
+  await page.getByRole('button', { name: 'New vendor', exact: true }).click();
+  for (const name of ['city', 'state', 'country']) {
+    const input = page.locator('#purchasing-vendor [name=' + name + ']');
+    for (const value of ['Hyderabad123', 'New York 2', 'भारत१', 'Paris１２', '123']) {
+      const invalid = await input.evaluate((element, text) => {
+        element.setCustomValidity('');
+        element.value = text;
+        return element.validity.patternMismatch;
+      }, value);
+      expect(invalid, name + ': ' + value).toBe(true);
+    }
+    for (const value of ['New Delhi', 'Île-de-France', 'L’Haÿ-les-Roses', 'भारत', 'தமிழ்நாடு']) {
+      expect(await input.evaluate((element, text) => { element.value = text; return element.checkValidity(); }, value), name + ': ' + value).toBe(true);
+    }
+  }
+});
+
+
+test('location fields block number keystrokes and reject invalid pasted text', async ({ page }) => {
+  await setup(page);
+  await page.getByRole('button', { name: 'Vendors', exact: true }).click();
+  await page.getByRole('button', { name: 'New vendor', exact: true }).click();
+  for (const name of ['city', 'state', 'country']) {
+    const input = page.locator('#purchasing-vendor [name=' + name + ']');
+    await input.fill('New Delhi');
+    await input.press('End');
+    await input.pressSequentially('123');
+    await expect(input).toHaveValue('New Delhi');
+    await expect(page.locator('#purchasing-status')).toContainText('accepts letters');
+    await input.selectText();
+    await input.pressSequentially('Paris１２३');
+    await expect(input).toHaveValue('Paris');
+    for (const value of ['London123', 'भारत१', 'Texas@']) {
+      const prevented = await input.evaluate((element, text) => {
+        const data = new DataTransfer(); data.setData('text/plain', text);
+        const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+      }, value);
+      expect(prevented).toBe(true);
+      await expect(input).toHaveValue('Paris');
+    }
+    const accepted = await input.evaluate(element => {
+      const data = new DataTransfer(); data.setData('text/plain', 'தமிழ்நாடு');
+      const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+      element.dispatchEvent(event); return !event.defaultPrevented;
+    });
+    expect(accepted).toBe(true);
+    await input.press('Backspace');
+    await input.fill('Île-de-France');
+    await expect(input).toHaveValue('Île-de-France');
   }
 });

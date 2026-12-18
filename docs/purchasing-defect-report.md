@@ -110,3 +110,9 @@ User constraint: no database/schema changes. The newly drafted migration was rem
 The location rule was tightened at the user's request. `VendorController.php` and `purchasing.js` now require alphabetic location names, allowing Unicode letters and combining marks plus spaces, apostrophes, periods and hyphens. Mixed letters/numbers and unsupported symbols are rejected on both tiers, with no silent input changes. Contact Person retains its existing name validation. The vendor OpenAPI schemas match the location rule.
 
 Verified with 28 purchasing PHP unit tests (298 assertions), 13 Playwright purchasing browser tests and 4 purchasing OpenAPI tests. Coverage includes ASCII/Unicode mixed-number inputs, blocked form submissions, valid international names and optional blank State. PHP/JavaScript syntax checks passed. No database files or migrations changed.
+
+## Follow-up: block numeric location entry
+
+The user clarified that saving invalid locations was already blocked; the remaining request was to prevent entering numbers. City, State and Country now reject invalid `beforeinput`, paste and drop insertions without rewriting the existing value. IME composition is preserved for international names, with validation retained on input and save. Native HTML patterns also reject alphanumeric values independently of JavaScript input handlers.
+
+Verification: 15 purchasing browser tests passed, including real number keystrokes, rejected paste events, retained alphabetic values, programmatic invalid input and native browser validation. The existing 28 purchasing PHP tests (298 assertions) and 4 OpenAPI contract tests also passed. No database changes.

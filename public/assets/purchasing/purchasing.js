@@ -533,6 +533,22 @@
   for (const name of ['contact', 'city', 'state', 'country']) {
     vendorForm.elements[name].addEventListener('input', event => validateVendorName(event.target));
   }
+  for (const name of ['city', 'state', 'country']) {
+    const input = vendorForm.elements[name];
+    const rejectInvalidInsertion = (event, text) => {
+      if (text && !/^[\p{L}\p{M} .'’\-]+$/u.test(text)) {
+        event.preventDefault();
+        message(label(name) + ' accepts letters, spaces, apostrophes, periods and hyphens only.', true);
+      }
+    };
+    input.addEventListener('beforeinput', event => {
+      if (!event.isComposing && event.inputType.startsWith('insert')) {
+        rejectInvalidInsertion(event, event.data ?? event.dataTransfer?.getData('text/plain'));
+      }
+    });
+    input.addEventListener('paste', event => rejectInvalidInsertion(event, event.clipboardData?.getData('text/plain')));
+    input.addEventListener('drop', event => rejectInvalidInsertion(event, event.dataTransfer?.getData('text/plain')));
+  }
   vendorForm.addEventListener('submit', event => {
     event.preventDefault();
     for (const name of ['contact', 'city', 'state', 'country']) validateVendorName(vendorForm.elements[name]);
